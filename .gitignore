@@ -1,0 +1,11 @@
+.idea/
+.DS_Store
+.gradle/
+.kotlin/
+**/build/
+local.properties
+__pycache__/
+*.py[cod]
+**/xcuserdata/
+DerivedData/
+node_modules/

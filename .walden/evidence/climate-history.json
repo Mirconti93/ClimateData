@@ -1,0 +1,96 @@
+{
+  "schema_version": "v1alpha2",
+  "feature": "climate-history",
+  "tasks": {
+    "1.1": {
+      "task_fingerprint": "sha256:6077f69520b826623d389c01f3c3396d3f9f5c0deb82c5d25f28d152b7c4f9f7",
+      "task_fingerprint_scheme": "walden/task-definition/v2",
+      "execution": {
+        "origin": "complete",
+        "policy": "completion-post-state/v1",
+        "assertion_result": "passed",
+        "integrity": "post-state",
+        "after_code_identity": "sha256:b72cf4c33f5b9868cfa8adf1f533654b647c5140e5136b7fdcc70ccc6f61342f"
+      },
+      "requirements_fingerprint": "sha256:00d1ee2978fea940f8c2d73a60432b44ea583e95370794e6a75185de2c10473b",
+      "design_fingerprint": "sha256:436b7833872f4dc760b17ae5f24612668574829e24bd8588f42d97f3bc28195b",
+      "tasks_fingerprint": "sha256:89a0e66d6a26b50e1ca34d6710157735054188f1534e1a2cc72c7059362ad17c",
+      "code_identity": "sha256:b72cf4c33f5b9868cfa8adf1f533654b647c5140e5136b7fdcc70ccc6f61342f",
+      "tree": {
+        "commit": "978a0eb2c402d5ed3e5c115e62cc0a6d29b3e645",
+        "paths": {
+          ".github/pull_request_template.md": "100644:2186d74d44513b3525289a90b2b177ae3c22c38d",
+          ".github/workflows/validate-walden.yml": "100644:0bf33f5c795ce689d6dd4d64283c0f013acaf4cb",
+          ".gitignore": "100644:40ecd3a64e447e9e6b04049c57fd886c4fc2758a",
+          "README.md": "100644:76bf96f67962ac323b92450b4b3d18275747ff7f",
+          "androidApp/build.gradle.kts": "100644:6c91ec75a3028dbbcbb6177a53b04b62b0d0b173",
+          "androidApp/gradle.lockfile": "100644:6899ffffde03e745ad62cfc69e5e509aa1f6b88f",
+          "androidApp/src/main/AndroidManifest.xml": "100644:5d2e3bf663743243681baf73d766f4b0368d982a",
+          "build.gradle.kts": "100644:c8a4c175f33bd4987169010676a2de9ddb5eb6a5",
+          "gradle.properties": "100644:39d5e90f0e573b55ec3a81f8fc4d73f4a04c45b0",
+          "gradle/libs.versions.toml": "100644:8efd857dd4b8d67e1636e34d5dce42924eeaed51",
+          "gradle/wrapper/gradle-wrapper.jar": "100644:9bbc975c742b298b441bfb90dbc124400a3751b9",
+          "gradle/wrapper/gradle-wrapper.properties": "100644:c99f97449423e41b3d152e2af4cb576b580bb390",
+          "gradlew": "100755:d24fc200c47ebdfa6f663f088eb0530e401a47ae",
+          "gradlew.bat": "100644:640d68685c14950470c82031e02198e220b96e62",
+          "iosApp/ClimateData.xcodeproj/project.pbxproj": "100644:5bc07ff8e63d63046f46377adc6cccf13048e41a",
+          "iosApp/ClimateData.xcodeproj/xcshareddata/xcschemes/ClimateData.xcscheme": "100644:8463fa9d3599507abdef39e7f09beae5b1da071d",
+          "iosApp/Configuration/Config.xcconfig": "100644:6f7dd1a891a11982cd45a730f47938e2c9310e77",
+          "kotlin-js-store/package-lock.json": "100644:71db6c3364c83d8996cf731dfe6da4d6535ccda1",
+          "settings-gradle.lockfile": "100644:709a43f74f807462af96e6fa3dee48a1b4f9d7cb",
+          "settings.gradle.kts": "100644:400f45c5593e2a554a2a0f6d2ff92ca08aafa0a0",
+          "shared/build.gradle.kts": "100644:4c61d258eb1d9fbff40a7128f0204ef6aefa6187",
+          "shared/gradle.lockfile": "100644:59f781e51bddf8270346bfe6f7596dca2ce1b1da",
+          "shared/src/commonMain/kotlin/com/climatedata/bootstrap/Package.kt": "100644:43a5eb9db3629a9686484b5230c4121614ace7ab",
+          "shared/src/commonMain/kotlin/com/climatedata/data/mapper/Package.kt": "100644:a22b68f77f5a5d2c4d9c3156de68e856b5af703d",
+          "shared/src/commonMain/kotlin/com/climatedata/data/remote/Package.kt": "100644:e3be694eb6e6d440e8a1280c81a5793fb752d22d",
+          "shared/src/commonMain/kotlin/com/climatedata/data/repository/Package.kt": "100644:cff0e5c1b118bc5ea77ff011a1cc6bdc86718052",
+          "shared/src/commonMain/kotlin/com/climatedata/domain/model/Package.kt": "100644:51a0a6ef9291b7190b0b6ea0ec9c356776e97694",
+          "shared/src/commonMain/kotlin/com/climatedata/domain/repository/Package.kt": "100644:e32f6197f58e57048edd44261a429b70c3192e27",
+          "shared/src/commonMain/kotlin/com/climatedata/domain/usecase/Package.kt": "100644:79fbff284ea40209af98786631d89b6b13b75684",
+          "tools/architecture.py": "100644:084038b5e5007b881217148859782b069468818f",
+          "tools/tests/test_architecture.py": "100644:0a8a6aa1739763235cd0fd0c71ddc6d8fceb70ed",
+          "tools/tests/test_verify.py": "100644:3d64703db86e2dd2b3ed99e518421dbd02122220",
+          "tools/verify.py": "100644:178de9d0d18bbfa4d135df662da9edcf84cf9656",
+          "webApp/build.gradle.kts": "100644:c8711e76bb25c97fe17e52b60c33597924fffdf6",
+          "webApp/gradle.lockfile": "100644:77b05d9cece0dff412282fc8fa0d1cbd13e84296",
+          "webApp/src/jsMain/resources/index.html": "100644:6dd244d8c7f5f90a822ab2398842676e42225511"
+        }
+      },
+      "statements": {
+        "scheme": "walden/statement-block/v1",
+        "fingerprints": {
+          "NFR1": "sha256:1c3961465b3e79026e5ce99c2f5af2b9c845c801f80a022d9c449bae65963fb4",
+          "R2.AC2": "sha256:92cfbc01c6c0b09604f3eb4d2df3ebef18e0e07fbb17859dc0d081eeaa2447b5",
+          "R2.AC3": "sha256:bab413006346a50b99042978eec928fcef6847c492cb29b4b9e137377d155a50",
+          "R2.AC4": "sha256:745322ee870325ca97a2a20c3f6d4cd80f55923214573a06e7216e0b6b0326fc"
+        }
+      },
+      "profile": {
+        "java": "openjdk 17.0.18 2026-01-20 LTS\nOpenJDK Runtime Environment Microsoft-13106359 (build 17.0.18+8-LTS)\nOpenJDK 64-Bit Server VM Microsoft-13106359 (build 17.0.18+8-LTS, mixed mode, sharing)",
+        "node": "v24.22.1",
+        "platform": "darwin/arm64",
+        "python": "Python 3.15.0",
+        "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.2.0\nswift-driver version: 1.168.6",
+        "walden": "v0.16.1",
+        "xcode": "probe failed: exit 1"
+      },
+      "steps": [
+        {
+          "command": [
+            "python3",
+            "-B",
+            "tools/verify.py",
+            "architecture"
+          ],
+          "expected_exit": 0,
+          "actual_exit": 0,
+          "output_digest": "sha256:d780c577e3380e8bdd37d47252e0621377b9ac3e0719df79b3da53426aef4938",
+          "duration_ms": 152
+        }
+      ],
+      "result": "passed",
+      "verified_at": "2026-12-10T17:22:22Z"
+    }
+  }
+}
