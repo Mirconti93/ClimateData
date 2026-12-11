@@ -1,9 +1,9 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-10T17:00:02Z
-last_modified: 2026-12-10T17:00:02Z
-approved_fingerprint: sha256:436b7833872f4dc760b17ae5f24612668574829e24bd8588f42d97f3bc28195b
+approved_at: 2026-12-11T12:11:36Z
+last_modified: 2026-12-11T12:11:36Z
+approved_fingerprint: sha256:a290eb10f6c401e4bfbbca8c359a0a6f7cba81aa519e235326821e356abc7386
 source_requirements_approved_at: 2026-12-10T16:48:09Z
 source_requirements_fingerprint: sha256:00d1ee2978fea940f8c2d73a60432b44ea583e95370794e6a75185de2c10473b
 ---
@@ -44,7 +44,7 @@ shared/                             unico modulo Gradle KMP comune
   src/iosMain/                      engine Darwin e bridge di interoperabilità
   src/jsMain/                       engine JS
   src/commonTest/                    dominio e contratti HTTP con fixture
-  src/androidUnitTest/              controlli JVM/Android
+  src/androidHostTest/              controlli JVM/Android (nuovo plugin Android-KMP)
   src/iosTest/                      comportamento Native/bridge
   src/jsTest/                       comportamento JS
 ```
@@ -65,29 +65,57 @@ Domain e data sono package distinti nello stesso modulo, come richiesto. `data` 
 
 ### Stack e compatibilità
 
-Baseline riproducibile, non necessariamente le versioni più recenti:
+Revisione dell'11 dicembre 2026: l'utente richiede Gradle **9.5.1** e autorizza la migrazione coordinata di Kotlin, AGP e Xcode. Si adotta la seguente baseline documentariamente compatibile; build e avvii restano da provare dopo la riapprovazione di Design e Tasks.
+
+<!-- assumed: Kotlin 2.4.21 e AGP 9.1.0 stabili, senza anteprime né aggiornamenti non necessari delle librerie applicative (source: autorizzazione utente; matrici ufficiali S6, S12, S13) -->
 
 | Elemento | Scelta |
 | --- | --- |
-| Kotlin e plugin serialization/Compose compiler | 2.2.21 |
-| Gradle wrapper | 8.13 |
-| Android Gradle Plugin | 8.11.1 |
+| Kotlin e plugin serialization/Compose compiler | 2.4.21 |
+| Gradle wrapper | 9.5.1 |
+| Android Gradle Plugin | 9.1.0 |
 | JDK per Gradle e target JVM | 17 |
-| Android | minSdk 26, compileSdk/targetSdk 36 |
+| Android | minSdk 26, compileSdk/targetSdk 36; SDK Build Tools 36.0.0 |
 | UI Android | Jetpack Compose BOM 2025.10.01, Activity Compose 1.11.0 |
-| Apple | Xcode 26.0, Swift del toolchain, deployment iOS 16.0+ |
-| Web | Kotlin/JS IR, ES2015, DOM tramite kotlin-dom-api-compat 2.2.21 |
+| Apple | Xcode 26.4, Swift del toolchain, deployment iOS 16.0+ |
+| Web | Kotlin/JS IR, ES2015, DOM tramite kotlin-dom-api-compat 2.4.21 |
 | Coroutines | kotlinx-coroutines 1.10.2 |
 | HTTP | Ktor 3.3.1: OkHttp Android, Darwin iOS, Js browser |
 | JSON | kotlinx-serialization-json 1.9.0 |
 | Calendario | kotlinx-datetime 0.7.1, Clock iniettato tramite kotlin.time |
 | Node per build/test web | 22 LTS, gestito dal tooling Gradle |
 
-La tabella ufficiale KMP include Kotlin 2.2.21 con Gradle fino a 8.14, AGP fino a 8.11.1 e Xcode 26.0 [S6]. AGP 8.11 supporta API 36 e richiede Gradle 8.13/JDK 17 [S10]. Il POM Ktor 3.3.1 usa Kotlin 2.2.20 e coroutines 1.10.2; datetime 0.7.1 dichiara Kotlin 2.1.20 [S11]. Sono evidenze documentali, non una compilazione dell'intero grafo.
+La matrice KMP indica per Kotlin 2.4.20–2.4.21 Gradle 7.6.3–9.7.0, AGP 8.5.2–9.3.1 e Xcode 26.4 [S6]. Gradle 9.5.1 dichiara test con AGP 9.0–9.2.0-alpha05 [S12]; AGP 9.1.0 richiede almeno Gradle 9.3.1 e JDK 17, con Build Tools 36.0.0 [S13]. La combinazione scelta rientra in queste intersezioni. Il Kotlin embedded di Gradle non è la versione del plugin KMP. I metadati Ktor/datetime della ricerca iniziale [S11] non provano la compilazione con il nuovo toolchain: tali librerie restano fissate e soggette alle prove reali.
 
-Le versioni saranno fissate in `gradle/libs.versions.toml`, wrapper e lockfile delle dipendenze JS; niente versioni dinamiche. Il plugin Compose è applicato solo a `androidApp`. L'eventuale uso della DSL Android legacy compatibile con questa baseline non implica una migrazione anticipata a Kotlin/AGP più recenti.
+Le versioni saranno fissate in `gradle/libs.versions.toml`, wrapper con checksum ufficiale e lockfile delle dipendenze JS; niente versioni dinamiche. Il plugin Compose è applicato solo a `androidApp` e allineato a Kotlin 2.4.21.
 
-Browser supportati: Chrome 131+, Firefox 133+, Safari 18.2+, inclusi browser mobili corrispondenti. Prove di rendering e interoperabilità su Chromium, Firefox e WebKit; verifica manuale su Safari reale. Per Android si verificano API 26 e 36; per iOS il deployment minimo e un simulatore iOS 26, con verifica su iOS 16 ove disponibile prima di dichiarare supporto testato a quel runtime.
+#### Migrazione coordinata e gate di recupero
+
+- `shared`: sostituire `com.android.library` e il target Android legacy con `com.android.kotlin.multiplatform.library` 9.1.0 e `kotlin { android { ... } }`. Namespace, minSdk 26, compileSdk 36 e target JVM 17 restano espliciti. Abilitare i test host tramite la nuova DSL; migrare `androidUnitTest` a `androidHostTest` e aggiornare i comandi/report del runner. Nessuna UI o risorsa Android viene introdotta in shared [S14].
+- `androidApp`: mantenere `com.android.application`, usare Kotlin integrato di AGP 9 e rimuovere `org.jetbrains.kotlin.android`. Allineare il KGP risolto a 2.4.21 con i plugin Kotlin condivisi e verificarne la versione; usare `kotlin.compilerOptions`, non `android.kotlinOptions`. Non disabilitare built-in Kotlin o la nuova DSL come scorciatoia [S15].
+- Mantenere le build autonome e le composite build locali già presenti: ciascuna app Gradle consuma le coordinate stabili di shared con sostituzione tramite `includeBuild`; nessuna dipendenza dalla configurazione delle altre UI. Allineare catalogo, risoluzione plugin e convenzioni di output esterno in tutte le build.
+- Aggiornare DOM compat, serialization e Compose compiler insieme a Kotlin; non aggiornare automaticamente BOM Compose, Ktor, coroutines o datetime. Rigenerare e revisionare i lockfile durante l'implementazione, mai durante le prove frozen.
+- Prima del task 1.2, riallineare le asserzioni di baseline del task 1.1 alle nuove versioni, senza rimuovere controlli di integrità o confini, ed eseguire nuovamente la prova architecture con evidenza Walden. Aggiornare README, CI e probe per rendere diagnosticabili le versioni effettive.
+- Provare separatamente build shared Android, app Android e web, poi smoke UI Android/web con output esterni e test realmente eseguiti. Verificare che lockfile e sorgenti non cambino durante le prove. Il successo della configurazione Gradle non dimostra l'avvio delle app.
+- Apple: mantenere un gate dedicato differito dopo lo smoke Android/web, con Xcode 26.4 e simulatore iOS 26.4. Conservare framework statico ClimateShared, target device/simulatore ARM64 e deployment iOS 16; verificare compilazione framework, import SwiftUI e avvio dell'app tramite XCUITest con lo stesso valore sentinella. La mancanza di Xcode blocca questo gate, non quelli Android/web.
+- Android API 26 assente resta un blocco dello smoke Android; API 26/36 e Chromium/Firefox/WebKit restano obbligatori per chiudere il relativo task. Nessuna installazione o selezione globale di toolchain avviene implicitamente con l'approvazione del Design.
+
+#### Esecuzione incrementale con Apple differito
+
+Su autorizzazione esplicita dell'utente, il recupero toolchain e lo smoke iniziale vengono divisi per piattaforma. Non cambiano i requisiti, la matrice o le prove finali richieste: cambia soltanto la sequenza dei gate iniziali.
+
+- Il task 0.1 riguarda migrazione e prove Android/web: architecture, build standalone, test host/Android/browser, verifica delle versioni effettive, artefatti, lock congelati e output esterni. Può essere completato soltanto dopo tutte le asserzioni del proprio contratto rivisto; le prove parziali già raccolte non ne autorizzano la chiusura automatica.
+- Il task 1.2 riguarda schermata Compose e pagina DOM che consumano il caso d'uso fake comune. Richiede test UI Android su API 26/36 e test browser sui tre engine previsti. L'assenza di Xcode non impedisce questo percorso.
+- Un task Apple dedicato conserva gli obblighi estratti da 0.1 e 1.2: versioni effettive, lock dei target Native, framework simulatore, import Swift con deployment iOS 16, entry point SwiftUI e XCUITest della sentinella. Resta pending fino alla disponibilità di Xcode/simulatore; non viene dichiarato passed o rimosso dal piano. Prima di dichiarare completa l'integrazione dei tre target, questo task deve passare.
+- Il profilo Gradle esplicito `verificationTargets=android-web` può escludere la configurazione dei target Apple per le prove Android/web. Il default `all` mantiene i target Apple; una prova Apple o inter-target non deve usare il profilo parziale. Il runner espone suite distinte: nessuno skip iOS viene convertito in un successo complessivo.
+- Questa deroga di sequenza riguarda solo migrazione e smoke iniziali. Non riduce implicitamente le suite Native, bridge o accettazione dei task successivi, che mantengono i propri prerequisiti; un ulteriore rinvio richiederà revisione esplicita.
+- Report e README distinguono Android/web verificati da Apple non eseguito. La consegna completa resta bloccata dal task Apple pending; non si applica alcuna deroga di release implicita.
+
+Alternativa considerata: tenere un unico task incompleto finché Xcode non è disponibile. È più semplice formalmente ma blocca la progressione Android/web già autorizzata; si preferiscono gate separati e verificabili, senza eliminare copertura.
+
+Alternative rivalutate: conservare Gradle 8.13 con la vecchia matrice sarebbe una migrazione minore ma contraddice la richiesta; cambiare solo il wrapper manterrebbe Kotlin/AGP fuori dalle gamme documentate. La migrazione coordinata usa plugin ufficiali senza aggiungere moduli o fallback legacy; il costo accettato è l'adeguamento di DSL, test e toolchain Apple.
+
+Browser supportati: Chrome 131+, Firefox 133+, Safari 18.2+, inclusi browser mobili corrispondenti. Prove di rendering e interoperabilità su Chromium, Firefox e WebKit; verifica manuale su Safari reale. Per Android si verificano API 26 e 36; per iOS il deployment minimo e un simulatore iOS 26.4, con verifica su iOS 16 ove disponibile prima di dichiarare supporto testato a quel runtime.
 
 ## Options Considered
 
@@ -292,7 +320,8 @@ Non sono stati creati codice applicativo, wrapper Gradle o progetto Xcode; nessu
 
 | Prova | Risultato osservabile |
 | --- | --- |
-| Build di integrazione minima | avvio Android, framework Apple importabile da SwiftUI e web JS che invoca lo stesso caso d'uso fake |
+| Integrazione minima Android/web | avvio Android API 26/36 e web JS sui tre engine che invocano lo stesso caso d'uso fake; prove UI del valore sentinella |
+| Integrazione minima Apple differita | framework ClimateShared importabile da SwiftUI con deployment iOS 16, avvio sul simulatore iOS 26.4 e XCUITest della stessa sentinella; obbligatoria prima di dichiarare completa l'integrazione dei tre target |
 | Query Legnano agosto 2025, N=20 | esattamente 21 descrittori; 30 giorni per serie nella fixture completa |
 | Input invalido | messaggio corretto e contatore chiamate meteo pari a zero |
 | Calendario/fuso | date identiche cambiando fuso del dispositivo; confronto corretto al cambio anno e su bisestili |
@@ -328,16 +357,20 @@ I nomi dei test e i comandi riproducibili saranno fissati nei task, non inventat
 
 ## Sources
 
-Fonti ufficiali consultate il 10 dicembre 2026:
+Fonti ufficiali: ricerca iniziale del 10 dicembre 2026; revisione toolchain dell'11 dicembre 2026 per S6, S12–S15. Le evidenze iniziali su API e vecchia matrice non sono prove della nuova build.
 
 - [S1] API storica, variabili, dataset e attribuzioni: https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/docs/historical-weather-api/+page.svelte e schema https://github.com/open-meteo/open-meteo-website/blob/main/static/docs/openapi/historical-weather.yml
 - [S2] Geocoding e GeoNames: https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/docs/geocoding-api/+page.svelte
 - [S3] Termini: https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/terms/+page.svelte (pagina pubblica https://open-meteo.com/en/terms).
 - [S4] Prezzi e quote: https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/pricing/+page.svelte
 - [S5] Licenza e attribuzioni: https://github.com/open-meteo/open-meteo-website/blob/main/src/routes/en/licence/+page.svelte
-- [S6] Matrice KMP: https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html
+- [S6] Matrice KMP: https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html (riconsultata l'11 dicembre 2026 per la revisione Gradle 9.5.1).
 - [S7] Interoperabilità Objective-C/Swift: https://kotlinlang.org/docs/native-objc-interop.html
 - [S8] DOM Kotlin/JS: https://kotlinlang.org/docs/browser-api-dom.html
 - [S9] Engine Ktor: https://ktor.io/docs/client-engines.html
-- [S10] AGP 8.11: https://developer.android.com/build/releases/past-releases/agp-8-11-0-release-notes
+- [S12] Compatibilità Gradle 9.5.1: https://docs.gradle.org/9.5.1/userguide/compatibility.html (consultata l'11 dicembre 2026; gamma AGP testata, distinta dalla matrice KMP).
+- [S13] AGP 9.1.0, requisiti Gradle/JDK/SDK: https://developer.android.com/build/releases/agp-9-1-0-release-notes
+- [S14] Plugin Android per KMP e migrazione DSL/test: https://developer.android.com/kotlin/multiplatform/plugin
+- [S15] Kotlin integrato in AGP 9, allineamento KGP e compilerOptions: https://developer.android.com/build/migrate-to-built-in-kotlin
+- [S10] AGP 8.11 (baseline precedente, non normativa per la revisione): https://developer.android.com/build/releases/past-releases/agp-8-11-0-release-notes
 - [S11] Metadati delle dipendenze: https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.3.1/ktor-client-core-3.3.1.pom e https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.7.1/kotlinx-datetime-0.7.1.pom

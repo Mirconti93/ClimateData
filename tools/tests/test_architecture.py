@@ -27,48 +27,79 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_gradle_modules_and_platform_targets(self):
         settings = (ROOT / "settings.gradle.kts").read_text()
-        for name in (":shared", ":androidApp", ":webApp"):
-            self.assertIn('"' + name + '"', settings)
+        for name in ("shared", "androidApp", "webApp"):
+            self.assertIn(f'includeBuild("{name}")', settings)
+            local_settings = (ROOT / name / "settings.gradle.kts").read_text()
+            self.assertIn(f'rootProject.name = "{name}"', local_settings)
+            self.assertIn('../gradle/libs.versions.toml', local_settings)
+            self.assertEqual((ROOT / "gradle.properties").read_text(),
+                             (ROOT / name / "gradle.properties").read_text())
+        shared_settings = (ROOT / "shared/settings.gradle.kts").read_text()
+        self.assertNotIn("includeBuild", shared_settings)
         shared = (ROOT / "shared/build.gradle.kts").read_text()
-        for target in ("androidTarget", "iosArm64", "iosSimulatorArm64", "js(IR)", 'baseName = "ClimateShared"', "isStatic = true"):
+        for target in ("android {", "iosArm64", "iosSimulatorArm64", "js {",  'baseName = "ClimateShared"', "isStatic = true"):
             self.assertIn(target, shared)
         for app in ("androidApp", "webApp"):
-            self.assertIn('project(":shared")', (ROOT / app / "build.gradle.kts").read_text())
+            code = (ROOT / app / "build.gradle.kts").read_text()
+            self.assertIn('"com.climatedata:shared:0.1.0"', code)
+            self.assertNotIn('project(":shared")', code)
+            self.assertIn('includeBuild("../shared")', (ROOT / app / "settings.gradle.kts").read_text())
         self.assertIn("libs.plugins.compose.compiler", (ROOT / "androidApp/build.gradle.kts").read_text())
         self.assertNotIn("compose.compiler", shared)
         self.assertIn("libs.dom", (ROOT / "webApp/build.gradle.kts").read_text())
 
+    def test_android_migration_uses_supported_plugins_and_host_tests(self):
+        catalog = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())
+        self.assertEqual("com.android.kotlin.multiplatform.library", catalog["plugins"]["android-library"]["id"])
+        shared = (ROOT / "shared/build.gradle.kts").read_text()
+        app = (ROOT / "androidApp/build.gradle.kts").read_text()
+        self.assertIn("withHostTestBuilder", shared)
+        self.assertNotIn("androidTarget", shared)
+        self.assertNotIn("libs.plugins.kotlin.android", app)
+        self.assertIn('testImplementation(kotlin("test-junit"))', app)
+        self.assertIn('orElse("all")', shared)
+        self.assertIn('verificationTargets == "all"', shared)
+        for code in (shared, app):
+            self.assertIn('buildToolsVersion = "36.0.0"', code)
+            self.assertIn("JvmTarget.JVM_17", code)
+            self.assertNotIn("kotlinOptions", code)
+
     def test_pinned_versions_and_wrapper_integrity(self):
         catalog = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())
-        expected = {"kotlin": "2.2.21", "agp": "8.11.1", "ktor": "3.3.1", "coroutines": "1.10.2", "serialization": "1.9.0", "datetime": "0.7.1", "compose-bom": "2025.10.01", "activity": "1.11.0"}
+        expected = {"kotlin": "2.4.21", "agp": "9.1.0", "ktor": "3.3.1", "coroutines": "1.10.2", "serialization": "1.9.0", "datetime": "0.7.1", "compose-bom": "2025.10.01", "activity": "1.11.0", "lifecycle": "2.9.4"}
         self.assertEqual(expected, catalog["versions"])
         jar = ROOT / "gradle/wrapper/gradle-wrapper.jar"
         self.assertEqual("81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f", hashlib.sha256(jar.read_bytes()).hexdigest())
         props = (ROOT / "gradle/wrapper/gradle-wrapper.properties").read_text()
-        self.assertIn("gradle-8.13-bin.zip", props)
-        self.assertIn("20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78", props)
+        self.assertIn("gradle-9.5.1-bin.zip", props)
+        self.assertIn("bafc141b619ad6350fd975fc903156dd5c151998cc8b058e8c1044ab5f7b031f", props)
         self.assertTrue((ROOT / "gradlew").stat().st_mode & 0o111)
 
     def test_resolved_lockfiles_are_present_and_portable(self):
         for module in ("shared", "androidApp", "webApp"):
             with self.subTest(module=module):
                 content = (ROOT / module / "gradle.lockfile").read_text()
-                self.assertIn("org.jetbrains.kotlin:kotlin-stdlib:2.2.21=", content)
+                self.assertIn("org.jetbrains.kotlin:kotlin-stdlib:2.4.21=", content)
                 self.assertNotIn(str(ROOT), content)
-        content = (ROOT / "kotlin-js-store/package-lock.json").read_text()
-        lock = json.loads(content)
-        self.assertEqual(3, lock["lockfileVersion"])
-        self.assertGreater(len(lock["packages"]), 1)
-        self.assertNotIn(str(ROOT), content)
-        self.assertNotIn("/tmp/climatedata", content)
+        for module in ("shared", "webApp"):
+            content = (ROOT / module / "kotlin-js-store/package-lock.json").read_text()
+            lock = json.loads(content)
+            self.assertEqual(3, lock["lockfileVersion"])
+            self.assertGreater(len(lock["packages"]), 1)
+            self.assertNotIn(str(ROOT), content)
+            self.assertNotIn("/tmp/climatedata", content)
 
     def test_build_configuration_supports_external_output(self):
-        code = (ROOT / "build.gradle.kts").read_text()
+        code = (ROOT / "gradle/module-conventions.gradle.kts").read_text()
         self.assertIn('gradleProperty("verificationOutputRoot")', code)
         self.assertIn("canonicalFile", code)
         self.assertIn("layout.buildDirectory.set", code)
-        self.assertIn('version.set("22.14.0")', code)
         self.assertIn("lockAllConfigurations()", code)
+        for module in ("shared", "androidApp", "webApp"):
+            build = (ROOT / module / "build.gradle.kts").read_text()
+            self.assertIn('apply(from = "../gradle/module-conventions.gradle.kts")', build)
+            if module != "androidApp":
+                self.assertIn('version.set("22.14.0")', build)
 
     def test_xcode_project_and_deployment_configuration(self):
         project = (ROOT / "iosApp/ClimateData.xcodeproj/project.pbxproj").read_text()

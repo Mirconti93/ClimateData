@@ -1,20 +1,22 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-10T17:03:58Z
-last_modified: 2026-12-10T17:22:22Z
-approved_fingerprint: sha256:89a0e66d6a26b50e1ca34d6710157735054188f1534e1a2cc72c7059362ad17c
-source_design_approved_at: 2026-12-10T17:00:02Z
-source_design_fingerprint: sha256:436b7833872f4dc760b17ae5f24612668574829e24bd8588f42d97f3bc28195b
+approved_at: 2026-12-11T12:13:02Z
+last_modified: 2026-12-11T12:16:32Z
+approved_fingerprint: sha256:68504622045d1219464f704a549cc97a465e3e6a54b970b9a2812201ab36490f
+source_design_approved_at: 2026-12-11T12:11:36Z
+source_design_fingerprint: sha256:a290eb10f6c401e4bfbbca8c359a0a6f7cba81aa519e235326821e356abc7386
 ---
 
 # Implementation Plan
 
 ## Execution Contract
 
-Il piano deriva dal Design approvato. Tutti i task sono ancora da eseguire; nessun comando qui elencato è stato eseguito e gli strumenti applicativi citati non esistono ancora. L'approvazione del piano non avvia l'implementazione.
+Il piano deriva dal Design riapprovato l'11 dicembre 2026: Gradle 9.5.1, Kotlin 2.4.21, AGP 9.1.0, Xcode 26.4, JDK/target JVM 17. La sequenza iniziale separa Android/web da Apple, come autorizzato dall'utente. Il task 1.1 conserva il completamento storico: dopo la migrazione la prova architecture è stata riverificata con successo, ma va nuovamente legata alla catena approvata corrente. Sono inoltre già passati build e test parziali Android/web; ciò non completa automaticamente 0.1, i cui obblighi vanno verificati integralmente. Esistono modifiche locali alla vertical slice da preservare. Nessuna prova Apple è superata. L'approvazione del piano non avvia l'implementazione.
 
-Ordine previsto: task foglia in ordine numerico, completando i figli prima del relativo gruppo. Ogni task introduce codice e test; le verifiche di un task non devono dipendere da codice introdotto solo nei task successivi. La compatibilità eseguibile dei tre target è un gate iniziale, non un controllo rinviato alla fine.
+La migrazione Android/web 0.1 precede il lavoro 1.2 e recupera il prerequisito 1.1. Dopo l'implementazione di 0.1, eseguire `walden verify climate-history` per riverificare il lavoro completato; proseguire con 1.2 soltanto se le prove precedenti risultano verificate. Gli ID esistenti non vengono rinumerati. Il nuovo 1.3 raccoglie gli obblighi Apple estratti da 0.1 e 1.2 e rimane pending fino alla disponibilità del toolchain.
+
+Ordine previsto: task foglia in ordine numerico, completando i figli prima del relativo gruppo. Ogni task introduce codice e test; le verifiche di un task non devono dipendere da codice introdotto solo nei task successivi. Lo smoke Android/web può precedere il gate Apple 1.3; il gruppo 1 non è completo senza 1.3. Non si autorizzano skip nelle suite Native, bridge o accettazione successive: il rinvio riguarda soltanto la sequenza dei gate iniziali.
 
 <!-- assumed: piccolo runner Python di verifica per normalizzare Gradle, Xcode e test browser senza aggiungere dipendenze Python o un framework di delivery -->
 
@@ -29,10 +31,30 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
 - Le fixture sono deterministiche: nessuna API live obbligatoria nelle prove Walden. Eventuali smoke live sono separati, esplicitamente opt-in e non sostituiscono le fixture.
 - Le suite dei task 2–4 usano test mirati, non l'intera regressione. La regressione inter-target finale è esplicitamente il lavoro del task 8.1.
 - Emulatori, simulatori e browser necessari sono prerequisiti dichiarati, non ragioni per uno skip silenzioso. Installazioni, aggiornamenti o cambiamenti al toolchain non sono automatici.
-- La suite iniziale `integration-smoke` deve compilare e avviare i tre entry point con un caso d'uso fake comune, non soltanto controllare file Gradle o schemi Xcode.
+- Le suite iniziali `integration-smoke-android-web` e `integration-smoke-apple` devono complessivamente compilare e avviare i tre entry point con lo stesso caso d'uso fake comune e verificare la sentinella tramite UI; non bastano file Gradle, schemi o compilazioni. Ciascuna prova certifica soltanto le piattaforme del suo nome.
+- `verificationTargets=android-web` è ammesso solo nelle prove Android/web; il default `all` mantiene Apple ed è obbligatorio per le prove Apple e inter-target. Un runtime obbligatorio assente fa fallire la relativa suite. Il task Apple pending non è una deroga implicita per release o completamento.
 - I test manuali assistivi non sono simulati come automatici: il task 8.2 richiede un operatore e registra esiti riferiti alla versione dei sorgenti verificata.
 
 ## Tasks
+
+- [x] 0. Migrare e riverificare la baseline approvata prima dello smoke test
+  - [x] 0.1 Migrare toolchain, DSL Android e prove Android/web alla nuova matrice
+    - Fissare Gradle 9.5.1 e checksum ufficiale, Kotlin/KMP/serialization/Compose compiler/DOM compat 2.4.21, AGP 9.1.0 e Build Tools 36.0.0; mantenere JDK e target JVM 17, minSdk 26 e compileSdk/targetSdk 36. Non aggiornare automaticamente le librerie applicative.
+    - Migrare shared a `com.android.kotlin.multiplatform.library` e `kotlin { android { ... } }`; abilitare test host e adattare source set, task e report da androidUnitTest ad androidHostTest. Nell'app Android usare Kotlin integrato di AGP, rimuovere `org.jetbrains.kotlin.android`, allineare il KGP risolto a 2.4.21 e configurare compilerOptions senza fallback legacy.
+    - Preservare build autonome e composite build; riallineare convenzioni, plugin e output esterni nelle build Android/web. Rigenerare e revisionare i lockfile esercitati soltanto durante l'implementazione; aggiornare README, CI e probe. Documentare separatamente i lock Native non ancora riallineati: configurazione Xcode e migrazione Apple appartengono a 1.3.
+    - Estendere i test architetturali per la nuova matrice, checksum, plugin/DSL e isolamento delle build senza indebolire le fixture negative. Aggiungere test del runner per task/report host rinominati, runtime/versione errati e assenza di artefatti, con fallimenti espliciti.
+    - Completare la suite esistente `toolchain-android-web`: verificare versioni effettive di wrapper, JVM e KGP/AGP risolti; eseguire separatamente dalla rispettiva directory build Android della libreria shared, test host mirati, test unitari mirati e assembleDebug Android, bundle JS web e test browser mirati. Usare il profilo esplicito Android/web, output nuovi esterni, lockfile frozen e report con test eseguiti; controllare AAR, APK e bundle non vuoti. Mancanze o versioni errate fanno fallire la prova. Dichiarare Apple non eseguito senza richiedere Xcode per questa suite. La suite non sostituisce le prove UI di 1.2.
+    - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `R2.AC4`, `NFR1`
+    - Design: Architecture / Stack e compatibilità / Migrazione coordinata e gate di recupero; Architecture / Stack e compatibilità / Esecuzione incrementale con Apple differito; Architecture / Moduli e dipendenze; Testing Strategy
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "architecture"]
+        expect_output: "PASS architecture"
+        covers: ["R2.AC2", "R2.AC3", "R2.AC4"]
+        timeout: 10m
+      - command: ["python3", "-B", "tools/verify.py", "toolchain-android-web"]
+        expect_output: "PASS toolchain-android-web"
+        covers: ["R2.AC1", "R2.AC2", "R2.AC3", "R2.AC4"]
+        timeout: 45m
 
 - [ ] 1. Creare la base KMP e provare subito l'integrazione dei tre target
   - [x] 1.1 Creare moduli, version catalog, wrapper e verifiche dei confini architetturali
@@ -46,15 +68,33 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
         expect_output: "PASS architecture"
         covers: ["R2.AC2", "R2.AC3", "R2.AC4"]
         timeout: 10m
-  - [ ] 1.2 Collegare un caso d'uso fake comune ai tre entry point e provarne l'avvio
-    - Creare schermata minima Compose, schermata SwiftUI e pagina DOM, tutte capaci di invocare lo stesso caso d'uso fake in shared e renderizzarne un valore sentinella.
-    - Collegare framework statico `ClimateShared` a Xcode, variante JS a webApp e libreria Android ad androidApp. La suite `integration-smoke` deve compilare le varianti e verificare il valore sentinella tramite test UI Android, XCUITest e test browser.
-    - Confermare compilazione con deployment iOS 16, simulatore iOS 26, Android API 26/36 e i tre engine browser previsti; non sostituire una piattaforma mancante con un successo. Su incompatibilità sostanziale fermarsi al Design prima di costruire i flussi.
+  - [ ] 1.2 Collegare il caso d'uso fake agli entry point Android/web e provarne l'avvio
+    - Completare schermata minima Compose e pagina DOM, entrambe capaci di invocare lo stesso caso d'uso fake in shared e renderizzarne un valore sentinella; preservare il lavoro locale già presente. Il codice SwiftUI esistente resta preservato ma non certificato da questo task.
+    - Collegare variante JS a webApp e libreria Android ad androidApp. Implementare `integration-smoke-android-web` con profilo Android/web: compilare e avviare entrambe le app e verificare la sentinella tramite test UI Android e test browser. I soli test di stato/unitari non sostituiscono le prove di avvio.
+    - Eseguire i test UI su Android API 26/36 e browser Chromium/Firefox/WebKit. Runtime mancanti, zero test o soli skip fanno fallire la suite; non installare runtime automaticamente. Nessun requisito Xcode per questa prova. Su incompatibilità sostanziale fermarsi al Design prima di costruire i flussi.
     - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `NFR1`
     - Design: Architecture / Stack e compatibilità; Components And Interfaces / Presentation e composizione; Verification Plan / Prove da implementare nei task
     - Verification:
-      - command: ["python3", "-B", "tools/verify.py", "integration-smoke"]
-        expect_output: "PASS integration-smoke"
+      - command: ["python3", "-B", "tools/verify.py", "integration-smoke-android-web"]
+        expect_output: "PASS integration-smoke-android-web"
+        covers: ["R2.AC1", "R2.AC2", "R2.AC3"]
+        timeout: 45m
+
+  - [ ] 1.3 Completare migrazione e integrazione Apple differite
+    - Conservare tutti gli obblighi Apple estratti da 0.1 e 1.2. Configurare e verificare Xcode 26.4 e simulatore iOS 26.4, Kotlin/Native 2.4.21, framework statico ClimateShared ARM64 e deployment iOS 16. Installazione e selezione globale del toolchain richiedono autorizzazione distinta; se assente, lasciare il task pending.
+    - Riallineare e revisionare i lock Native durante l'implementazione. Preservare e completare entry point SwiftUI, composition root e stato locali già presenti, collegati allo stesso caso d'uso fake di Android/web senza duplicare la sentinella nel codice di produzione Swift.
+    - Implementare `toolchain-apple` con profilo `all`: verificare versioni effettive, compilare framework simulatore dalla build shared autonoma e importarlo in una compilazione Swift con deployment iOS 16. Validare artefatti non vuoti con output/cache esterni e lockfile congelati; fallire se il profilo è Android/web o se manca il toolchain.
+    - Implementare `integration-smoke-apple`: compilare l'app Xcode e avviarla sul simulatore iOS 26.4, verificando la stessa sentinella tramite XCUITest. Usare DerivedData/result bundle esterni nuovi e validare test realmente eseguiti; file, compilazione sola, zero test o skip non provano l'avvio. Xcode o simulatore assenti fanno fallire la prova, mai passed.
+    - Aggiornare README, CI e probe Apple; distinguere runtime iOS 16 non eseguito da deployment minimo compilato. Solo con 1.2 e 1.3 verificati dichiarare completa l'integrazione iniziale dei tre target.
+    - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `R2.AC4`, `NFR1`
+    - Design: Architecture / Stack e compatibilità / Esecuzione incrementale con Apple differito; Components And Interfaces / Presentation e composizione; Verification Plan / Prove da implementare nei task
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "toolchain-apple"]
+        expect_output: "PASS toolchain-apple"
+        covers: ["R2.AC1", "R2.AC2", "R2.AC3", "R2.AC4"]
+        timeout: 45m
+      - command: ["python3", "-B", "tools/verify.py", "integration-smoke-apple"]
+        expect_output: "PASS integration-smoke-apple"
         covers: ["R2.AC1", "R2.AC2", "R2.AC3"]
         timeout: 45m
 
@@ -170,7 +210,7 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
 - [ ] 6. Implementare e testare la presentation iOS
   - [ ] 6.1 Implementare modello SwiftUI e modulo di ricerca/query
     - Creare ObservableObject MainActor, controlli SwiftUI, selezione geografica e conversioni verso il bridge; errori dominio resi come messaggi, nessuna duplicazione del calendario in Swift.
-    - `IOSQueryFlowTests`: ricerca con omonimi, vuoto/errore, selezione e parametri, form invalido senza chiamate meteo. Suite `ios-query` con XCTest/XCUITest sul simulatore iOS 26 e deployment minimo 16.
+    - `IOSQueryFlowTests`: ricerca con omonimi, vuoto/errore, selezione e parametri, form invalido senza chiamate meteo. Suite `ios-query` con XCTest/XCUITest sul simulatore iOS 26.4 con Xcode 26.4 e deployment minimo 16.
     - Requirements: `R1.AC1`, `R1.AC2`, `R1.AC3`, `R1.AC4`, `R1.AC5`, `R1.AC6`, `R4.AC1`, `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `NFR1`
     - Design: Components And Interfaces / Presentation e composizione; Presentation And Accessibility
     - Verification:
@@ -236,7 +276,7 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
 
 ## Review Notes
 
-- 18 task foglia in 8 gruppi. Le suite di verifica e i test descritti sono deliverable futuri, non evidenze già acquisite.
+- 20 task foglia in 9 gruppi, inclusi il recupero Android/web 0.1 e il gate Apple differito 1.3. Le suite e i test non ancora implementati sono deliverable, non evidenze già acquisite. Il completamento storico 1.1 richiede riverifica sulla nuova baseline.
 - Sono necessarie disponibilità del toolchain Android/Xcode e dei dispositivi/runtime dichiarati; gli eventuali blocchi si affrontano prima del task interessato, senza ignorare le prove.
 - La sola verifica di header CORS già svolta nel Design non equivale a un test browser reale; la suite web controlla anche la gestione dei fallimenti di rete, mentre smoke live restano facoltativi e separati.
 - Il task 8.2 richiede partecipazione umana e può restare bloccato finché le prove assistive non sono disponibili. Non sono previste deroghe implicite.

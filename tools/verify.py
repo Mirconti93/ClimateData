@@ -10,6 +10,9 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
+if __name__ == "__main__":
+    # Helpers imported by proof modules must share this exception/suite identity.
+    sys.modules["verify"] = sys.modules[__name__]
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -74,7 +77,12 @@ def architecture() -> None:
     run_tests(tests)
 
 
-SUITES = {"architecture": architecture}
+def toolchain_android_web() -> None:
+    from toolchain import android_web
+    android_web()
+
+
+SUITES = {"architecture": architecture, "toolchain-android-web": toolchain_android_web}
 
 
 def main(args: list[str] | None = None) -> int:

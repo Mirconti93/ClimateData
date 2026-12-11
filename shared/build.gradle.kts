@@ -5,11 +5,36 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.library)
 }
+apply(from = "../gradle/module-conventions.gradle.kts")
+group = "com.climatedata"
+version = "0.1.0"
+
+plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+    extensions.configure<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec> {
+        version.set("22.14.0")
+    }
+}
+
 kotlin {
-    androidTarget { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
-    iosArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
-    iosSimulatorArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
-    js(IR) { browser(); compilerOptions { target.set("es2015") } }
+    android {
+        namespace = "com.climatedata.shared"
+        compileSdk = 36
+        minSdk = 26
+        buildToolsVersion = "36.0.0"
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        withHostTestBuilder {}.configure {}
+    }
+    // Explicit partial verification profile; production/default builds retain Apple targets.
+    val verificationTargets = providers.gradleProperty("verificationTargets").orElse("all").get()
+    require(verificationTargets in setOf("all", "android-web")) { "Unknown verificationTargets: $verificationTargets" }
+    if (verificationTargets == "all") {
+        iosArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
+        iosSimulatorArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
+    }
+    js {
+        browser { testTask { useKarma { useChromeHeadless() } } }
+        compilerOptions { target.set("es2015") }
+    }
     jvmToolchain(17)
     sourceSets {
         commonMain.dependencies {
@@ -22,13 +47,7 @@ kotlin {
         }
         commonTest.dependencies { implementation(kotlin("test")); implementation(libs.ktor.mock) }
         androidMain.dependencies { implementation(libs.ktor.okhttp) }
-        iosMain.dependencies { implementation(libs.ktor.darwin) }
+        findByName("iosMain")?.dependencies { implementation(libs.ktor.darwin) }
         jsMain.dependencies { implementation(libs.ktor.js) }
     }
-}
-android {
-    namespace = "com.climatedata.shared"
-    compileSdk = 36
-    defaultConfig { minSdk = 26 }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
