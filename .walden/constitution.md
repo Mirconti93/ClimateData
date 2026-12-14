@@ -15,6 +15,7 @@ Esempio guida: temperatura e condizioni meteorologiche a Legnano dal 1 al 30 ago
 - Clean Architecture.
 - Un modulo comune contenente i layer domain e data.
 - Moduli specifici Android, iOS e web responsabili della presentation.
+- Android: Jetpack Compose con pattern MVI e dependency injection Koin confinata ad androidApp, su richiesta dell'utente del 14 dicembre 2026. Domain/data condivisi restano indipendenti da Koin e dallo stato di presentation; iOS/web mantengono i rispettivi composition root.
 - API pubbliche Open-Meteo per ricerca geografica e dati meteorologici.
 - Framework UI, librerie, target web specifico e versioni dei toolchain saranno decisi nella fase Design; non sono ancora vincoli approvati.
 
@@ -23,6 +24,7 @@ Esempio guida: temperatura e condizioni meteorologiche a Legnano dal 1 al 30 ago
 - Domain indipendente da presentation, framework UI e implementazioni concrete del layer data.
 - Data implementa i contratti definiti dal domain; i moduli di presentation usano i casi d'uso condivisi.
 - Logica di business e accesso ai dati condivisi, senza duplicazione nei moduli di presentation.
+- Android MVI: flusso Intent → ViewModel → reducer puro → UiState immutabile → UI; side effect separati, lifecycle e cancellazione espliciti. ViewModel con constructor injection, senza service locator; avvio Koin nel composition root Android.
 - Specifiche in `.walden/specs/<feature-name>/` con ID stabili e criteri di accettazione EARS.
 - Documentazione in italiano; keyword EARS in inglese per la validazione automatica.
 - Naming dei moduli, convenzioni di codice e comandi di build saranno definiti nel Design.

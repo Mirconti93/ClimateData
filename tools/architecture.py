@@ -5,7 +5,8 @@ import re
 # Strip comments and literals so examples/comments cannot hide or invent imports.
 NON_CODE = re.compile(r'/\*.*?\*/|//[^\n]*|""".*?"""|"(?:\\.|[^"\\])*"', re.S)
 UI = ("androidx.compose", "org.jetbrains.compose", "org.w3c.dom", "kotlinx.browser",
-      "platform.UIKit", "platform.SwiftUI", "SwiftUI", "UIKit", "android.view", "android.widget")
+      "platform.UIKit", "platform.SwiftUI", "SwiftUI", "UIKit", "android.view", "android.widget",
+      "androidx.lifecycle.ViewModel")
 DECLARATION = re.compile(r'(?m)^\s*((?:(?:internal|public|private|expect|actual|data|sealed|enum|annotation|open|abstract|final|suspend|inline|value|const|lateinit|external|tailrec)\s+)*)(?:class|interface|object|fun|val|var|typealias)\b')
 
 
@@ -27,6 +28,10 @@ def violations(root: Path) -> list[str]:
         for prefix in UI:
             if re.search(r'(?<![\w.])' + re.escape(prefix) + r'\b', code):
                 errors.append(f"{relative}: UI dependency {prefix} in shared")
+        if "org.koin" in code:
+            errors.append(f"{relative}: Koin must remain in androidApp")
+        if re.search(r'\b(?:Home|Climate)(?:Intent|UiState|Message|Reducer|Effect)\b', code):
+            errors.append(f"{relative}: Android MVI presentation in shared")
         package = re.search(r'(?m)^\s*package\s+([\w.]+)', code)
         if package is None:
             errors.append(f"{relative}: missing package")
@@ -56,7 +61,13 @@ def violations(root: Path) -> list[str]:
             code = clean(path.read_text())
             if "com.climatedata.data" in code:
                 errors.append(f"{path.relative_to(root)}: presentation accesses data")
+            if app != "androidApp" and "org.koin" in code:
+                errors.append(f"{path.relative_to(root)}: Koin outside Android")
+            if app == "androidApp" and "ViewModel" in path.name and "org.koin" in code:
+                errors.append(f"{path.relative_to(root)}: ViewModel must use constructor injection")
     shared_build = shared / "build.gradle.kts"
     if shared_build.exists() and re.search(r'libs\.compose|org\.jetbrains\.compose|androidx\.compose|libs\.dom\b', shared_build.read_text()):
         errors.append("shared/build.gradle.kts: UI build dependency")
+    if shared_build.exists() and re.search(r'libs\.koin|io\.insert-koin', shared_build.read_text()):
+        errors.append("shared/build.gradle.kts: Koin build dependency")
     return errors

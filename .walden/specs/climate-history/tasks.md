@@ -1,22 +1,22 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-11T12:13:02Z
-last_modified: 2026-12-11T12:16:32Z
-approved_fingerprint: sha256:68504622045d1219464f704a549cc97a465e3e6a54b970b9a2812201ab36490f
-source_design_approved_at: 2026-12-11T12:11:36Z
-source_design_fingerprint: sha256:a290eb10f6c401e4bfbbca8c359a0a6f7cba81aa519e235326821e356abc7386
+approved_at: 2026-12-14T14:30:09Z
+last_modified: 2026-12-14T16:11:03Z
+approved_fingerprint: sha256:c731128950263f856bf6e217c3c5561a1172ff55445e19a15a40881a731ba692
+source_design_approved_at: 2026-12-14T14:27:51Z
+source_design_fingerprint: sha256:5b413f1dd7a2b505905748e611e442568d83c9f31f4955464d96e6eba69a0b9f
 ---
 
 # Implementation Plan
 
 ## Execution Contract
 
-Il piano deriva dal Design riapprovato l'11 dicembre 2026: Gradle 9.5.1, Kotlin 2.4.21, AGP 9.1.0, Xcode 26.4, JDK/target JVM 17. La sequenza iniziale separa Android/web da Apple, come autorizzato dall'utente. Il task 1.1 conserva il completamento storico: dopo la migrazione la prova architecture è stata riverificata con successo, ma va nuovamente legata alla catena approvata corrente. Sono inoltre già passati build e test parziali Android/web; ciò non completa automaticamente 0.1, i cui obblighi vanno verificati integralmente. Esistono modifiche locali alla vertical slice da preservare. Nessuna prova Apple è superata. L'approvazione del piano non avvia l'implementazione.
+Il piano deriva dal Design riapprovato il 14 dicembre 2026: Gradle 9.5.1, Kotlin 2.4.21, AGP 9.1.0, Xcode 26.4, JDK/target JVM 17. La revisione anticipa il dominio Android/web e introduce Koin/MVI nella sola presentation Android tramite il nuovo task 10.1 prima dello smoke 1.2; mantiene obbligatori smoke browser, gate Apple e recupero Native. Shared, iOS e web restano indipendenti da Koin e dallo stato MVI Android. Il task 1.2 rimane pending: lo smoke UI Android su API 26/36 è passato, ma la matrice browser non è completa. Nessuna prova Apple è superata. Preservare i sorgenti e il runner Android locali. L'approvazione del piano non avvia l'implementazione.
 
-La migrazione Android/web 0.1 precede il lavoro 1.2 e recupera il prerequisito 1.1. Dopo l'implementazione di 0.1, eseguire `walden verify climate-history` per riverificare il lavoro completato; proseguire con 1.2 soltanto se le prove precedenti risultano verificate. Gli ID esistenti non vengono rinumerati. Il nuovo 1.3 raccoglie gli obblighi Apple estratti da 0.1 e 1.2 e rimane pending fino alla disponibilità del toolchain.
+Prima di riprendere l'esecuzione dopo la riapprovazione della catena, eseguire `walden verify climate-history`: 0.1, 1.1 e 2.1 già completati devono risultare verificati sul codice corrente. Non reimplementare il dominio 2.1 né resettarne manualmente la checkbox; i completamenti storici e le prove parziali non sostituiscono la riverifica. Il task 1.1 resta nella sezione base KMP per tracciabilità. Dopo la migrazione 10.1 riverificare le prove precedenti prima di proseguire con 1.2.
 
-Ordine previsto: task foglia in ordine numerico, completando i figli prima del relativo gruppo. Ogni task introduce codice e test; le verifiche di un task non devono dipendere da codice introdotto solo nei task successivi. Lo smoke Android/web può precedere il gate Apple 1.3; il gruppo 1 non è completo senza 1.3. Non si autorizzano skip nelle suite Native, bridge o accettazione successive: il rinvio riguarda soltanto la sequenza dei gate iniziali.
+Ordine di esecuzione: gruppi nell'ordine dichiarato nel documento, non nell'ordine numerico degli ID: 0, 2, 10, 1, 9, 3–8. Sequenza operativa: 0.1, 1.1 e 2.1 riverificati → 2.2 → 2.3 → 10.1 → 1.2 → 1.3 → 9.1 → 3.1 e successivi. Gli ID foglia esistenti non sono rinumerati. Ogni gruppo mantiene i propri sottotask contigui, come richiesto dalla CLI. Il gruppo 2 certifica soltanto il dominio Android/web: il dominio inter-target non è completo senza il nuovo gruppo di recupero 9. Il gruppo 1 resta incompleto finché 1.2 e 1.3 non sono verificati. Ogni prova dipende soltanto dal codice precedente nella sequenza operativa. Nessuna deroga aggiuntiva riguarda data, bridge, presentation, accettazione, accessibilità o release.
 
 <!-- assumed: piccolo runner Python di verifica per normalizzare Gradle, Xcode e test browser senza aggiungere dipendenze Python o un framework di delivery -->
 
@@ -56,7 +56,65 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
         covers: ["R2.AC1", "R2.AC2", "R2.AC3", "R2.AC4"]
         timeout: 45m
 
-- [ ] 1. Creare la base KMP e provare subito l'integrazione dei tre target
+- [x] 2. Implementare il dominio condiviso con prove iniziali Android/web
+
+  - [x] 2.1 Implementare input validati e Clock iniettato su Android/web
+  - Introdurre Location, ComparisonQuery, errori per campo e ValidateComparisonQuery in commonMain. Gestire selezione assente, date mancanti/inesistenti/invertite, N nullo/frazionario/enorme e anni fuori 1–9999, fuso mancante/non supportato e data futura nella località.
+  - Creare `QueryValidationTest` in commonTest con repository spy per provare zero richieste meteo in ogni caso invalido, validità del singolo giorno e differenza tra data della località e data del dispositivo. Lo spy implementa un contratto minimo di dominio, senza anticipare l'HTTP del task 3.2.
+  - Implementare `domain-validation-android-web`: test mirati host Android/JVM e Kotlin/JS nel browser Chromium/Chrome disponibile dalla build shared autonoma, con profilo Android/web, output/report nuovi esterni e lock frozen. Verificare per ciascun runtime che il test mirato sia eseguito; zero test, soli skip o browser assente falliscono. Native viene recuperato in 9.1, non dichiarato passed.
+    - Requirements: `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `R3.AC4`, `NFR2`
+    - Design: Components And Interfaces / Validazione e pianificazione; Data Models; Open-Meteo Integration / Geocoding; Architecture / Stack e compatibilità / Anticipo del dominio Android/web con gate differiti
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "domain-validation-android-web"]
+        expect_output: "PASS domain-validation-android-web"
+        covers: ["R4.AC2", "R4.AC3", "R4.AC4", "R4.AC5", "R4.AC6", "R4.AC7", "R3.AC4"]
+        timeout: 20m
+
+  - [x] 2.2 Implementare pianificazione N+1, bisestili e posizioni di confronto lazy su Android/web
+  - Creare SeriesDescriptor, CalendarPosition e BuildComparisonPlan con estremi nominali, spostamento per anno, date inclusive, unione delle posizioni e paginazione senza matrice eager in commonMain.
+  - `ComparisonPlanTest` in commonTest: agosto 2025/N=20 dà 21 serie con 30 giorni ciascuna; attraversamento dicembre-gennaio; solo 29 febbraio; bisestile presente solo nello storico; periodi multi-anno senza collisioni; stessi anni di riferimento con Clock diverso; descrittori conservati fuori copertura.
+  - Estendere il runner con `domain-calendar-android-web`, usando lo stesso contratto di prove mirate JVM/JS di 2.1, senza Firefox/WebKit o avvio dell'app web. Stesse fixture predisposte per Native in 9.1, nessuna copia della logica per piattaforma.
+    - Requirements: `R5.AC1`, `R5.AC2`, `R5.AC3`, `R5.AC4`, `R5.AC5`, `R6.AC1`, `NFR1`, `NFR2`
+    - Design: Data Models / Calendario, bisestili e allineamento; Components And Interfaces / Validazione e pianificazione; Architecture / Stack e compatibilità / Anticipo del dominio Android/web con gate differiti
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "domain-calendar-android-web"]
+        expect_output: "PASS domain-calendar-android-web"
+        covers: ["R5.AC1", "R5.AC2", "R5.AC3", "R5.AC4", "R5.AC5", "R6.AC1"]
+        timeout: 20m
+
+  - [x] 2.3 Implementare modelli meteo, stati del dato e mapping WMO su Android/web
+  - Introdurre DailyWeather, DataProvenance, CellStatus, errori tipizzati e condizioni semantiche; distinguere zero valido, null, giorno non applicabile e codice ignoto. Nessuna stringa UI nel domain.
+  - Aggiungere `WeatherSemanticsTest` in commonTest con mapping dei codici documentati, codice sconosciuto, media indipendente da min/max e provenienza ERA5. Le prove del rendering arrivano nei task UI.
+  - Estendere il runner con `domain-weather-android-web`: prove mirate JVM/JS come 2.1; mantenere le fixture comuni per il recupero Native. Il task completa soltanto il lavoro Android/web, non il gruppo dominio.
+    - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC5`, `R3.AC6`, `R6.AC5`, `NFR2`
+    - Design: Data Models; Open-Meteo Integration / Archivio storico; Architecture / Stack e compatibilità / Anticipo del dominio Android/web con gate differiti
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "domain-weather-android-web"]
+        expect_output: "PASS domain-weather-android-web"
+        covers: ["R3.AC1", "R3.AC2", "R3.AC5", "R3.AC6", "R6.AC5"]
+        timeout: 20m
+
+- [x] 10. Migrare la presentation Android a Koin e MVI
+  - [x] 10.1 Introdurre Koin/MVI nella vertical slice Android e provarne l'avvio
+    - Fissare nel catalogo Koin koin-android 4.1.1, koin-test-junit4 4.1.1, lifecycle-runtime-compose 2.9.4 e coroutines-test 1.10.2. Aggiungere le dipendenze solo ad androidApp; non aggiornare Kotlin, AGP, Compose o altre librerie preesistenti. Usare DSL Kotlin senza KSP, annotazioni o framework MVI aggiuntivi. Generare e revisionare i lock applicativi/test durante l'implementazione, poi mantenerli congelati nelle prove.
+    - Creare Application Android con avvio Koin unico e dichiarazione nel manifest; definire moduli espliciti nel composition root androidApp/di usando soltanto bootstrap/API pubbliche shared. Sostituire AppContainer e ViewModelProvider.Factory manuali con binding Koin e delegate ViewModel lifecycle-aware al confine Activity. Scope application per grafo/risorse condivise e scope ViewModel per job; nessun service locator o KoinComponent nei ViewModel e nessuna dipendenza Koin in shared/iOS/web.
+    - Migrare HomeViewModel e la schermata informativa a HomeIntent, HomeUiState immutabile, messaggi interni distinti dagli Intent utente e reducer puro. MutableStateFlow privato, StateFlow read-only e collectAsStateWithLifecycle; composable puro con state/onIntent separato dal wiring. Constructor injection di GetAppInfo, logica comune e sentinella preservate. Non aggiungere loading, retry o Effect artificiali alla lettura locale; non anticipare ricerca o confronto non ancora implementati.
+    - Aggiungere AndroidKoinGraphTest con KoinApplication isolata e fake: risoluzione di casi d'uso/ViewModel, binding mancante, identità delle risorse application-scoped, istanze ViewModel corrette e chiusura del container. HomeMviTest prova reducer puro, stato iniziale, Intent/transizioni deterministiche e assenza di side effect nel reducer. Il ViewModel deve restare testabile via costruttore senza avviare Koin globale; dispatcher di test ripristinati e risorse chiuse a fine test.
+    - Estendere i test architetturali e le fixture negative per rifiutare Koin/annotazioni DI o presentation Intent/UiState/reducer Android in shared, senza vietare erroneamente classi di dominio. Controllare constructor injection e posizione dei moduli Android. Aggiornare README/CI con wiring, lifecycle e suite di migrazione, senza dichiarare completi browser o Apple.
+    - Implementare android-koin-mvi nel runner: build androidApp autonoma con profilo Android/web, verifica delle versioni risolte e APK non vuoto, esecuzione mirata di AndroidKoinGraphTest e HomeMviTest con report nuovi e test realmente eseguiti. Avviare Application/Activity su API 26 e 36 e verificare la sentinella tramite UI, riusando/estendendo il runner Android senza trasformare una prova parziale in PASS complessivo. Zero test, skip, grafo errato, versione errata, runtime mancante o sentinella assente fanno fallire. Nessuna installazione automatica di runtime, nessun requisito Firefox/WebKit/Xcode per questo gate Android. Output/cache esterni e lock frozen restano obbligatori.
+    - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `R2.AC4`, `NFR1`
+    - Design: Components And Interfaces / Android — Koin e MVI; Components And Interfaces / Presentation e composizione; Architecture / Moduli e dipendenze; Testing Strategy; Verification Plan / Prove da implementare nei task
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "architecture"]
+        expect_output: "PASS architecture"
+        covers: ["R2.AC2", "R2.AC3", "R2.AC4"]
+        timeout: 10m
+      - command: ["python3", "-B", "tools/verify.py", "android-koin-mvi"]
+        expect_output: "PASS android-koin-mvi"
+        covers: ["R2.AC1", "R2.AC2", "R2.AC3", "R2.AC4"]
+        timeout: 30m
+
+- [ ] 1. Creare la base KMP e provare l'integrazione dei tre target dopo l'anticipo del dominio
   - [x] 1.1 Creare moduli, version catalog, wrapper e verifiche dei confini architetturali
     - Implementare `shared`, `androidApp`, `webApp` e progetto `iosApp` con le versioni approvate; predisporre package domain/data, visibilità internal e bootstrap senza UI condivisa.
     - Creare configurazione output esterni, lockfile, `tools/verify.py` con suite `architecture` e test del runner per suite sconosciuta, zero test, test fallito e pass legittimo. Il controllo architetturale deve rifiutare import vietati e fallire su una fixture negativa; vietare Compose/SwiftUI/DOM nel modulo comune.
@@ -68,8 +126,8 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
         expect_output: "PASS architecture"
         covers: ["R2.AC2", "R2.AC3", "R2.AC4"]
         timeout: 10m
-  - [ ] 1.2 Collegare il caso d'uso fake agli entry point Android/web e provarne l'avvio
-    - Completare schermata minima Compose e pagina DOM, entrambe capaci di invocare lo stesso caso d'uso fake in shared e renderizzarne un valore sentinella; preservare il lavoro locale già presente. Il codice SwiftUI esistente resta preservato ma non certificato da questo task.
+  - [x] 1.2 Collegare il caso d'uso fake agli entry point Android/web e provarne l'avvio
+    - Dopo 10.1 verificato e riverifica delle prove precedenti, completare schermata Compose Koin/MVI e pagina DOM, entrambe capaci di invocare lo stesso caso d'uso fake in shared e renderizzarne la sentinella. Preservare i binding e il flusso MVI Android; non ripristinare AppContainer/Factory manuali. Il codice SwiftUI esistente resta preservato ma non certificato da questo task.
     - Collegare variante JS a webApp e libreria Android ad androidApp. Implementare `integration-smoke-android-web` con profilo Android/web: compilare e avviare entrambe le app e verificare la sentinella tramite test UI Android e test browser. I soli test di stato/unitari non sostituiscono le prove di avvio.
     - Eseguire i test UI su Android API 26/36 e browser Chromium/Firefox/WebKit. Runtime mancanti, zero test o soli skip fanno fallire la suite; non installare runtime automaticamente. Nessun requisito Xcode per questa prova. Su incompatibilità sostanziale fermarsi al Design prima di costruire i flussi.
     - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `NFR1`
@@ -98,33 +156,22 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
         covers: ["R2.AC1", "R2.AC2", "R2.AC3"]
         timeout: 45m
 
-- [ ] 2. Implementare dominio, validazione e calendario condivisi
-  - [ ] 2.1 Implementare input validati e Clock iniettato
-    - Introdurre Location, ComparisonQuery, errori per campo e ValidateComparisonQuery. Gestire selezione assente, date mancanti/inesistenti/invertite, N nullo/frazionario/enorme e anni fuori 1–9999, fuso mancante/non supportato e data futura nella località.
-    - Creare `QueryValidationTest` con repository spy per provare zero richieste meteo in ogni caso invalido, validità del singolo giorno e differenza tra data della località e data del dispositivo. Aggiungere suite `domain-validation` con test comuni eseguiti su JVM, JS e Native.
-    - Requirements: `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `R3.AC4`, `NFR2`
-    - Design: Components And Interfaces / Validazione e pianificazione; Data Models; Open-Meteo Integration / Geocoding
+- [ ] 9. Recuperare il dominio inter-target dopo il gate Apple
+  - [ ] 9.1 Completare runner e prove del dominio sui tre runtime, incluso Native
+  - Dopo 1.2 e 1.3 verificati, completare configurazione e test Native per le fixture di QueryValidationTest, ComparisonPlanTest e WeatherSemanticsTest. Correggere incompatibilità reali senza duplicare la semantica, indebolire asserzioni o cambiare il contratto approvato. Riallineare eventuali lock Native durante l'implementazione, poi provarli congelati.
+  - Implementare `domain-validation`, `domain-calendar` e `domain-weather` come suite complete con profilo `all`: test mirati JVM/Android-host, JS browser e Native sul simulatore Apple della baseline. Verificare per ogni suite e runtime test realmente eseguiti, output nuovi esterni e fixture identiche. Il profilo Android/web, Native assente, zero test, skip o report vecchi fanno fallire la prova; le suite parziali non sono alias delle complete.
+  - Aggiungere test del runner che rifiutino runtime mancanti, profilo parziale e report vuoti. Aggiornare README/CI/probe per distinguere anticipo Android/web e recupero completo; dichiarare completo il gruppo dominio soltanto dopo questo task. Non avviare data o task successivi prima di tutti i gate differiti.
+    - Requirements: `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `R3.AC1`, `R3.AC2`, `R3.AC4`, `R3.AC5`, `R3.AC6`, `R5.AC1`, `R5.AC2`, `R5.AC3`, `R5.AC4`, `R5.AC5`, `R6.AC1`, `R6.AC5`, `NFR1`, `NFR2`
+    - Design: Architecture / Stack e compatibilità / Anticipo del dominio Android/web con gate differiti; Testing Strategy; Verification Plan / Prove da implementare nei task
     - Verification:
       - command: ["python3", "-B", "tools/verify.py", "domain-validation"]
         expect_output: "PASS domain-validation"
         covers: ["R4.AC2", "R4.AC3", "R4.AC4", "R4.AC5", "R4.AC6", "R4.AC7", "R3.AC4"]
         timeout: 20m
-  - [ ] 2.2 Implementare pianificazione N+1, bisestili e posizioni di confronto lazy
-    - Creare SeriesDescriptor, CalendarPosition e BuildComparisonPlan con estremi nominali, spostamento per anno, date inclusive, unione delle posizioni e paginazione senza matrice eager.
-    - `ComparisonPlanTest`: agosto 2025/N=20 dà 21 serie con 30 giorni ciascuna; attraversamento dicembre-gennaio; solo 29 febbraio; bisestile presente solo nello storico; periodi multi-anno senza collisioni; stessi anni di riferimento con Clock diverso; descrittori conservati fuori copertura. Suite `domain-calendar` sui tre runtime.
-    - Requirements: `R5.AC1`, `R5.AC2`, `R5.AC3`, `R5.AC4`, `R5.AC5`, `R6.AC1`, `NFR1`, `NFR2`
-    - Design: Data Models / Calendario, bisestili e allineamento; Components And Interfaces / Validazione e pianificazione
-    - Verification:
       - command: ["python3", "-B", "tools/verify.py", "domain-calendar"]
         expect_output: "PASS domain-calendar"
         covers: ["R5.AC1", "R5.AC2", "R5.AC3", "R5.AC4", "R5.AC5", "R6.AC1"]
         timeout: 20m
-  - [ ] 2.3 Implementare modelli meteo, stati del dato e mapping WMO
-    - Introdurre DailyWeather, DataProvenance, CellStatus, errori tipizzati e condizioni semantiche; distinguere zero valido, null, giorno non applicabile e codice ignoto. Nessuna stringa UI nel domain.
-    - Aggiungere `WeatherSemanticsTest` con mapping dei codici documentati, codice sconosciuto, media indipendente da min/max e provenienza ERA5; suite `domain-weather` sui tre runtime. Le prove del rendering arrivano nei task UI.
-    - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC5`, `R3.AC6`, `R6.AC5`, `NFR2`
-    - Design: Data Models; Open-Meteo Integration / Archivio storico
-    - Verification:
       - command: ["python3", "-B", "tools/verify.py", "domain-weather"]
         expect_output: "PASS domain-weather"
         covers: ["R3.AC1", "R3.AC2", "R3.AC5", "R3.AC6", "R6.AC5"]
@@ -175,7 +222,7 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
         covers: ["R5.AC1", "R6.AC3", "R7.AC1", "R7.AC2", "R7.AC3", "R7.AC4", "R7.AC5", "R7.AC6"]
         timeout: 15m
   - [ ] 4.2 Implementare bootstrap, engine specifici e bridge cancellabile iOS
-    - Collegare Ktor OkHttp/Darwin/Js, grafo manuale e lifecycle. Esporre façade Apple con callback, enum/DTO esportabili, date ISO e handle cancel; nessun Flow pubblico o stato UI nel bridge.
+    - Collegare Ktor OkHttp/Darwin/Js, bootstrap shared manuale e lifecycle. Esporre il bootstrap all'app Android tramite i moduli Koin di 10.1, senza introdurre Koin in shared o negli altri target; preservare ownership e risorse application-scoped. Esporre façade Apple con callback, enum/DTO esportabili, date ISO e handle cancel; nessun Flow pubblico o stato UI nel bridge.
     - `BootstrapTest` e XCTest `SharedBridgeTests`: callback sul main thread, errore come valore, cancel doppio, rilascio risorse e annullamento di una chiamata mentre un'altra applicazione/sessione resta indipendente. Suite `platform-bridges` su tutti i target.
     - Requirements: `R2.AC1`, `R2.AC2`, `R2.AC3`, `R2.AC4`, `R7.AC8`, `NFR1`, `NFR3`
     - Design: Architecture; Components And Interfaces / Presentation e composizione; Failure Modes And Tradeoffs
@@ -187,20 +234,20 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
 
 - [ ] 5. Implementare e testare la presentation Android
   - [ ] 5.1 Implementare ricerca, selezione località e modulo query Compose
-    - Creare ClimateViewModel e form completo, errori per campo, selezione esplicita, etichette contestuali, input N anni precedenti e date comprensive di anno. Collegare i casi d'uso comuni senza duplicarne le regole.
-    - `AndroidQueryFlowTest` con fake: ricerca, vuoto/rete, omonimi, campi invalidi e zero HTTP; suite `android-query` con test ViewModel e Compose su API 26/36.
+    - Creare ClimateViewModel MVI, ClimateIntent/ClimateUiState e reducer puro con constructor injection dei casi d'uso risolti dai moduli Koin Android. Implementare form completo, errori per campo, selezione esplicita, etichette contestuali, N e date comprensive di anno. La UI emette Intent e legge StateFlow con collectAsStateWithLifecycle; nessun accesso a repository/DI nella logica di presentation. Collegare il dominio senza duplicarne le regole.
+    - `AndroidQueryFlowTest` con fake: Intent di ricerca/selezione/modifica/Submit, stato vuoto/rete/omonimi, input invalido e zero HTTP. Test del reducer, grafo Koin isolato e ViewModel istanziabile direttamente; suite `android-query` con prove Compose su API 26/36. Side effect in viewModelScope, messaggi interni ordinati e risposte geografiche obsolete scartate.
     - Requirements: `R1.AC1`, `R1.AC2`, `R1.AC3`, `R1.AC4`, `R1.AC5`, `R1.AC6`, `R4.AC1`, `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `NFR1`
-    - Design: Components And Interfaces / Presentation e composizione; Presentation And Accessibility
+    - Design: Components And Interfaces / Android — Koin e MVI; Components And Interfaces / Presentation e composizione; Presentation And Accessibility
     - Verification:
       - command: ["python3", "-B", "tools/verify.py", "android-query"]
         expect_output: "PASS android-query"
         covers: ["R1.AC1", "R1.AC2", "R1.AC3", "R1.AC4", "R1.AC5", "R1.AC6", "R4.AC1", "R4.AC2", "R4.AC3", "R4.AC4", "R4.AC5", "R4.AC6", "R4.AC7"]
         timeout: 30m
   - [ ] 5.2 Implementare confronto Compose, stati degradati e semantica accessibile
-    - Renderizzare tutte le date/serie tramite navigazione paginata, unità, condizioni testuali, riferimento e anni, indisponibilità e progressi; aggiungere retry, attribuzioni e informativa sulla trasmissione delle ricerche.
-    - `AndroidComparisonFlowTest`: query immutabile, parziale, retry, gare invertite tramite requestId e ViewModel lifecycle; semantica TalkBack, stato annunciabile, testo ingrandito e distinzioni non basate sul solo colore. Suite `android-comparison` su API 26/36.
+    - Estendere ClimateIntent/ClimateUiState e reducer MVI per Submit/Retry, risultati e navigazione paginata. Renderizzare tutte le date/serie, unità, condizioni testuali, riferimento/anni, indisponibilità/progressi, attribuzioni e informativa. Caricamento, errori e parziale sono stato durevole; mantenere query inviata distinta dal draft. Effect monouso solo se necessari, senza replay di quelli consumati e con politica esplicita per subscriber assenti.
+    - `AndroidComparisonFlowTest`: reducer e Intent/transizioni con query immutabile, parziale, retry, completamenti invertiti tramite requestId e cancellazione strutturata in viewModelScope; rotazione senza riavvio richieste o chiusura delle risorse Koin condivise. Test con fake/grafo isolato, semantica TalkBack, stato annunciabile, testo ingrandito e distinzioni non basate sul solo colore. Suite `android-comparison` su API 26/36.
     - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC5`, `R3.AC6`, `R6.AC1`, `R6.AC2`, `R6.AC3`, `R6.AC4`, `R6.AC5`, `R7.AC1`, `R7.AC2`, `R7.AC3`, `R7.AC4`, `R7.AC5`, `R7.AC6`, `R7.AC7`, `R7.AC8`, `R8.AC2`, `R8.AC3`, `R8.AC4`, `NFR2`, `NFR3`, `NFR4`
-    - Design: Presentation And Accessibility; Error Handling; Security And Service Conditions
+    - Design: Components And Interfaces / Android — Koin e MVI; Presentation And Accessibility; Error Handling; Security And Service Conditions
     - Verification:
       - command: ["python3", "-B", "tools/verify.py", "android-comparison"]
         expect_output: "PASS android-comparison"
@@ -276,7 +323,7 @@ Il task 1.1 crea `tools/verify.py` e i relativi test. Il runner non sostituisce 
 
 ## Review Notes
 
-- 20 task foglia in 9 gruppi, inclusi il recupero Android/web 0.1 e il gate Apple differito 1.3. Le suite e i test non ancora implementati sono deliverable, non evidenze già acquisite. Il completamento storico 1.1 richiede riverifica sulla nuova baseline.
+- 22 task foglia in 11 gruppi, inclusi recupero Native 9.1 e migrazione Android Koin/MVI 10.1. Il gruppo 2 certifica soltanto Android/web, il gruppo 9 recupera il dominio inter-target, il gruppo 10 non certifica browser/Apple. Gli ID esistenti e le checkbox storiche sono preservati. Prima di riprendere, riverificare 0.1, 1.1 e 2.1 sulla catena corrente; suite/test da implementare sono deliverable, non evidenze già acquisite.
 - Sono necessarie disponibilità del toolchain Android/Xcode e dei dispositivi/runtime dichiarati; gli eventuali blocchi si affrontano prima del task interessato, senza ignorare le prove.
 - La sola verifica di header CORS già svolta nel Design non equivale a un test browser reale; la suite web controlla anche la gestione dei fallimenti di rete, mentre smoke live restano facoltativi e separati.
 - Il task 8.2 richiede partecipazione umana e può restare bloccato finché le prove assistive non sono disponibili. Non sono previste deroghe implicite.

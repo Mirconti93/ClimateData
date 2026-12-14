@@ -1,0 +1,19 @@
+name: Android Koin and MVI proof
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-koin-mvi:
+    # Operator-prepared host: JDK 17, SDK, Python and running API 26/36 devices.
+    runs-on: self-hosted
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify architecture
+        run: python3 -B tools/verify.py architecture
+      - name: Verify Koin, MVI and both Android runtimes
+        run: python3 -B tools/verify.py android-koin-mvi

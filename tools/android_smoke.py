@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Partial Android UI proof; never certifies the complete Android/web task."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+from toolchain import require_artifact, verification_environment
+from verify import ROOT, VerificationError
+
+PACKAGE = "com.climatedata.android"
+# Independent UI expectations: do not obtain expected values from production at runtime.
+EXPECTED = {
+    "ClimateData",
+    "Confronta il meteo giornaliero con gli anni precedenti. "
+    "La ricerca delle località e i dati Open-Meteo non sono ancora disponibili.",
+}
+
+
+def assert_sentinel(output: str) -> None:
+    if len(output) > 10_000_000 or "\x00" in output:
+        raise VerificationError("Unsafe or oversized UI hierarchy")
+    start = output.find("<?xml")
+    end = output.rfind("</hierarchy>")
+    if start < 0 or end < 0:
+        raise VerificationError("Missing Android UI hierarchy")
+    xml = output[start:end + len("</hierarchy>")]
+    if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
+        raise VerificationError("Unsafe UI hierarchy")
+    nodes = ET.fromstring(xml).iter("node")
+    texts = {node.get("text") for node in nodes if node.get("package") == PACKAGE}
+    if not EXPECTED.issubset(texts):
+        raise VerificationError(f"Shared sentinel not rendered by {PACKAGE}: {texts}")
+
+
+def smoke(serials: list[str]) -> None:
+    if not serials:
+        raise VerificationError("At least one device is required")
+    env = verification_environment()
+    sdk = env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT")
+    if not sdk:
+        raise VerificationError("Set ANDROID_HOME to the existing SDK")
+    adb = str(Path(sdk) / "platform-tools/adb")
+
+    def device(serial: str, *args: str, timeout: int = 60) -> str:
+        return subprocess.run([adb, "-s", serial, *args], env=env, check=True,
+                              text=True, capture_output=True, timeout=timeout).stdout
+
+    versions = {}
+    for serial in serials:
+        api = device(serial, "shell", "getprop", "ro.build.version.sdk").strip()
+        if api not in {"26", "36"}:
+            raise VerificationError(f"{serial}: required API 26 or 36, got {api!r}")
+        if device(serial, "shell", "getprop", "sys.boot_completed").strip() != "1":
+            raise VerificationError(f"{serial}: boot not completed")
+        versions[serial] = api
+
+    with tempfile.TemporaryDirectory(prefix="climate-android-ui-") as temporary:
+        output = Path(temporary).resolve()
+        subprocess.run([
+            str(ROOT / "gradlew"), "--project-cache-dir", str(output / "cache"),
+            f"-PverificationOutputRoot={output / 'build'}", "-PverificationTargets=android-web",
+            "--console=plain", "--rerun-tasks", "verifyToolchain", "assembleDebug",
+        ], cwd=ROOT / "androidApp", env=env, check=True, timeout=1200)
+        apks = list((output / "build/androidApp/outputs/apk/debug").glob("*.apk"))
+        require_artifact(apks, "Android debug APK")
+        if len(apks) != 1:
+            raise VerificationError("Expected exactly one debug APK")
+        for serial, api in versions.items():
+            install = device(serial, "install", "-r", str(apks[0]), timeout=120)
+            if "Success" not in install:
+                raise VerificationError(f"Install failed: {install}")
+            device(serial, "shell", "am", "force-stop", PACKAGE)
+            try:
+                launch = device(serial, "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+                if "Status: ok" not in launch or "Error" in launch:
+                    raise VerificationError(f"Launch failed: {launch}")
+                deadline = time.monotonic() + 30
+                while True:
+                    hierarchy = device(serial, "exec-out", "uiautomator", "dump", "/dev/tty")
+                    try:
+                        assert_sentinel(hierarchy)
+                        break
+                    except (VerificationError, ET.ParseError):
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(1)
+                print(f"PASS Android UI API {api} ({serial}): launched app and rendered shared sentinel", flush=True)
+            finally:
+                device(serial, "shell", "am", "force-stop", PACKAGE)
+    print("PARTIAL ONLY: this Android-only command does not certify task 1.2; browsers/Apple are outside its scope")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", action="append", required=True, help="Running API 26/36 device; may be repeated")
+    args = parser.parse_args()
+    try:
+        smoke(list(dict.fromkeys(args.serial)))
+    except (VerificationError, OSError, ValueError, ET.ParseError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"FAIL Android UI: {error}\n")

@@ -66,7 +66,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_pinned_versions_and_wrapper_integrity(self):
         catalog = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())
-        expected = {"kotlin": "2.4.21", "agp": "9.1.0", "ktor": "3.3.1", "coroutines": "1.10.2", "serialization": "1.9.0", "datetime": "0.7.1", "compose-bom": "2025.10.01", "activity": "1.11.0", "lifecycle": "2.9.4"}
+        expected = {"kotlin": "2.4.21", "agp": "9.1.0", "ktor": "3.3.1", "coroutines": "1.10.2", "serialization": "1.9.0", "datetime": "0.7.1", "compose-bom": "2025.10.01", "activity": "1.11.0", "lifecycle": "2.9.4", "koin": "4.1.1"}
         self.assertEqual(expected, catalog["versions"])
         jar = ROOT / "gradle/wrapper/gradle-wrapper.jar"
         self.assertEqual("81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f", hashlib.sha256(jar.read_bytes()).hexdigest())

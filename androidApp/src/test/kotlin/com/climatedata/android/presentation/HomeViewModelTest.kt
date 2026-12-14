@@ -12,6 +12,6 @@ class HomeViewModelTest {
         val repository = object : AppInfoRepository {
             override fun getInfo() = expected
         }
-        assertEquals(expected, HomeViewModel(GetAppInfo(repository)).info)
+        assertEquals(expected, HomeViewModel(GetAppInfo(repository)).state.value.info)
     }
 }

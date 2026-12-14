@@ -48,6 +48,10 @@ kotlin {
         commonTest.dependencies { implementation(kotlin("test")); implementation(libs.ktor.mock) }
         androidMain.dependencies { implementation(libs.ktor.okhttp) }
         findByName("iosMain")?.dependencies { implementation(libs.ktor.darwin) }
-        jsMain.dependencies { implementation(libs.ktor.js) }
+        jsMain.dependencies {
+            implementation(libs.ktor.js)
+            // Required by kotlinx-datetime 0.7.1 for IANA time zones in Kotlin/JS.
+            implementation(npm("@js-joda/timezone", "2.3.0"))
+        }
     }
 }

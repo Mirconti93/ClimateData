@@ -19,7 +19,7 @@ Il progetto Apple si trova in `iosApp/ClimateData.xcodeproj`; non è un modulo G
 
 Le presentation dipendono dai contratti/casi d'uso Domain; solo i composition root locali creano `AppGraph`, che seleziona il repository Data. Domain non importa Data, bootstrap o infrastruttura. Shared non contiene UI, ViewModel, DOM o stato di presentation; nessuna app dipende da un'altra. Il confine Domain/Data è logico, non imposto da Gradle: lo proteggono controlli statici e review.
 
-La lettura informativa è locale, sincrona e immutabile: non introduce Flow, loading o retry artificiali. Per una futura sorgente remota implementare il contratto Domain nel package Data e cambiare il wiring in `AppGraph`; caricamento, errori e retry asincroni rimarranno nelle singole presentation.
+La lettura informativa è locale e sincrona; Android la espone in uno UiState immutabile tramite StateFlow MVI, senza loading o retry artificiali. Per una futura sorgente remota implementare il contratto Domain nel package Data e cambiare il wiring in `AppGraph`; caricamento, errori e retry asincroni rimarranno nelle singole presentation.
 
 ## Build indipendenti (Gradle Composite Build)
 
@@ -153,6 +153,85 @@ La suite usa directory temporanee nuove fuori dal repository, riesegue build e t
 Esito sulla nuova matrice: **27 test Python, 3 test shared host, 1 test ViewModel Android e 2 test web Chrome headless superati**, con AAR/APK/distribuzione web prodotti. Questa suite è la prova Android/web del task 0.1 secondo il piano rivisto, non una certificazione Apple. Test UI su emulatori e Firefox/WebKit appartengono a 1.2; compilazione/test Apple appartengono a 1.3. I lock delle configurazioni Native/non esercitate conservano ancora righe della baseline precedente: non sono certificati da 0.1 e vanno riallineati nel relativo gate prima di usarli.
 
 La CI dedicata `.github/workflows/android-web.yml` configura JDK 17 e gli SDK Android richiesti ed esegue architecture più toolchain-android-web; non dichiara successo sui target Apple e non è stata eseguita da questa sessione locale. Il probe Walden `verification-java` registra il JDK scelto dal runner, mentre `java` conserva la versione della shell per rendere visibili eventuali differenze.
+
+## Task 1.2 — evidenza storica dello smoke Android parziale
+
+Prima dell'autorizzazione a installare i runtime browser, le relative prove erano state rinviate, non eliminate dal contratto. Il runner Android seguente rimane una prova parziale autonoma: non sostituisce il gate completo Android/web ora implementato.
+
+```sh
+ANDROID_HOME=/percorso/al/sdk python3 -B tools/android_smoke.py \
+  --serial emulator-5556 --serial emulator-5558
+```
+
+Usare i seriali effettivi mostrati da `adb devices`: il runner richiede dispositivi già avviati con API 26 o 36, rifiuta altre versioni e non scarica runtime. Compila `androidApp` e la variante Android di shared dalla build autonoma, con JDK 17, lockfile congelati e output/cache temporanei esterni. Installa l'APK, riavvia l'Activity e verifica tramite la gerarchia UI Android (`uiautomator`) nome e descrizione prodotti dalla vertical slice condivisa. Le aspettative sono indipendenti dai valori letti dal codice di produzione. Non usa i soli test dello stato come prova dell'avvio; testo assente, app diversa, installazione/avvio falliti fanno fallire la prova. Al termine arresta l'app; l'APK rimane installato sui dispositivi selezionati.
+
+**Verificato localmente:** build e avvio reali, con sentinella UI, su `Phone_26` API 26 e `Small_Phone` API 36. L'AVD API 36 è stato avviato temporaneamente e arrestato dopo il test. Nessuna modifica alla logica applicativa era necessaria: gli entry point esistenti consumano già `GetAppInfo`. I test Python del runner coprono sentinella errata/assente, testo appartenente a un'altra app, XML non valido/pericoloso, SDK mancante e API non ammessa.
+
+Lo smoke del bundle web sui tre engine e il gate complessivo sono descritti sotto. Apple resta nel task 1.3. Nessuna evidenza Walden di completamento 1.2 può essere registrata per il solo comando Android parziale.
+
+## Task 1.2 — integrazione Android/web completa
+
+```sh
+# Richiede SDK in ANDROID_HOME, API 26/36 entrambe avviate e browser già installati.
+python3 -B tools/verify.py integration-smoke-android-web
+```
+
+Il gate riusa la prova Android Koin/MVI (test JVM mirati e avvio Application/Activity con sentinella su API 26/36), poi compila la distribuzione web di produzione dalla build webApp autonoma. Un server HTTP temporaneo su 127.0.0.1 serve soltanto HTML e bundle generati. I test Playwright 1.66.0 in `webApp/e2e/` aprono l'entry point reale su Chromium/Firefox/WebKit, verificano il caricamento di webApp.js e la sentinella del caso d'uso condiviso, poi ripetono dopo reload; non iniettano DOM o valori finti nel codice applicativo. Report mancanti, engine assente, zero test, skip o fallimenti impediscono il PASS. Il server viene arrestato anche in caso di errore.
+
+Dipendenze npm e relativo lockfile sono separati in webApp/e2e. Ogni prova copia configurazione/test/package/lock in un output temporaneo esterno ed esegue npm ci da quella directory; node_modules, report e risultati non vengono scritti nel repository. Build/cache Gradle e bundle sono esterni, lock congelati. La prova non installa browser: i runtime sono stati scaricati nella cache utente dopo autorizzazione esplicita, senza modificare Firefox/Safari/Chrome di sistema. Per predisporli su un altro host usare un'installazione temporanea di @playwright/test 1.66.0 ed eseguire `playwright install chromium firefox webkit` esplicitamente, senza `--with-deps` o installazioni globali.
+
+Il gate certifica soltanto Android/web. Non sostituisce Apple 1.3, Native 9.1, Safari reale/accessibilità o test funzionali Open-Meteo futuri. La workflow manuale `.github/workflows/integration-smoke-android-web.yml` richiede un host self-hosted già predisposto con SDK, JDK 17, Node/Python, API 26/36 avviate e cache browser Playwright; non installa runtime automaticamente e non è stata eseguita in questa sessione.
+
+## Task 2.1 — validazione condivisa Android/web
+
+`shared/domain` contiene `Location`, input grezzi `ComparisonQueryInput`, query validata `ComparisonQuery`, errori tipizzati per campo e `ValidateComparisonQuery`. Il Clock è obbligatoriamente iniettato. La validazione rifiuta date mancanti/inesistenti/invertite o fuori dagli anni 1–9999, N non intero positivo o con storico non rappresentabile, località non selezionata, fuso assente/non supportato e fine periodo futura nella località. Il riferimento non cambia con l'anno corrente. Nessuna richiesta meteo o allocazione di serie viene eseguita dal validatore; il repository meteo è ancora un contratto minimo per gli spy, senza HTTP o risposta meteo implementata.
+
+```sh
+python3 -B tools/verify.py domain-validation-android-web
+```
+
+La suite esegue soltanto `QueryValidationTest` nella build shared autonoma su Android host/JVM e Kotlin/JS in Chrome headless, con output nuovi esterni e lock congelati. Controlla report presenti, classe mirata, test eseguiti e assenza di fallimenti/skip. Le fixture includono errori per ogni campo, zero chiamate allo spy per input invalido, singolo giorno e bisestile, estremi di calendario, N enorme, correzione successiva e lo stesso istante in Tokyo/Los Angeles. Le prove complete Native restano nel gate 9.1; questa suite non certifica le presentation né lo smoke Firefox/WebKit.
+
+Per i fusi IANA su JS, `shared/jsMain/bootstrap/TimeZoneDatabase.kt` registra `@js-joda/timezone` 2.3.0 secondo le [istruzioni ufficiali di kotlinx-datetime 0.7.1](https://github.com/Kotlin/kotlinx-datetime/blob/v0.7.1/README.md#note-about-time-zones-in-js). La dipendenza è inclusa anche nel grafo npm di webApp. I lock npm sono stati aggiornati esplicitamente con `kotlinUpgradePackageLock`; i lock del compilatore JsTest sono stati riallineati a Kotlin 2.4.21 durante l'implementazione, non durante le prove frozen. Nessun aggiornamento delle versioni applicative preesistenti.
+
+## Task 2.2 — piano N+1 e calendario lazy
+
+`BuildComparisonPlan` costruisce un `ComparisonPlan` dalla query validata, senza Clock, HTTP o filtro di copertura del provider. `series(offset)` genera il singolo `SeriesDescriptor`: offset 0 è il riferimento, gli altri sottraggono lo stesso numero di anni a entrambi gli estremi. Gli estremi `NominalDate` conservano il 29 febbraio anche quando inesistente; `dates()` enumera soltanto le date reali interne, inclusi gli estremi esistenti. Un intervallo composto dal solo 29 febbraio ha una serie vuota negli anni non bisestili, senza sostituzioni al 28 febbraio o al 1 marzo.
+
+```sh
+python3 -B tools/verify.py domain-calendar-android-web
+```
+
+Le posizioni `CalendarPosition(yearOffset, month, day)` formano l'unione ordinata dei giorni presenti nelle serie, inclusi i bisestili presenti soltanto nello storico. `dateAt(offset, position)` restituisce la data reale oppure null per il giorno non applicabile. L'offset dell'anno evita collisioni negli intervalli multi-anno. `seriesPage(startOffset, limit)` e `positionPage(after, limit)` materializzano solo la pagina richiesta; le date e posizioni sono Sequence rigiocabili, senza matrice eager. I cursori ripartono direttamente dalla posizione successiva, senza scandire il prefisso; la verifica di un anno bisestile fra serie consecutive si arresta alla prima corrispondenza.
+
+Le fixture mirate coprono Legnano agosto 2025/N=20 (21 serie da 30 giorni), dicembre-gennaio, 29 febbraio come unico giorno o estremo, bisestile solo nello storico, regole gregoriane dei secoli, periodi multi-anno, pagine finali/cursori, anni precedenti alla copertura ERA5, Clock diversi e piani grandi con pagine piccole. Le stesse prove vengono eseguite su Android host/JVM e JS browser con output esterni nuovi e lock frozen; Native resta nel gate 9.1. Nessun filtro elimina i descrittori fuori copertura e nessun dato meteo viene inventato.
+
+## Task 2.3 — semantica meteo e provenienza
+
+`DailyWeather` conserva data locale, minima/media/massima opzionali in Celsius e codice meteo originale. Non calcola la media dagli estremi e non trasforma null in zero; valori non finiti vengono rifiutati. `WeatherCondition.fromWmoCode` distingue codice assente (null), codice riconosciuto e codice ignoto (UNKNOWN), senza etichette UI nel dominio. Il mapping include i 29 codici della [tabella ufficiale Open-Meteo](https://github.com/open-meteo/open-meteo-website/blob/main/src/lib/components/variables/wmo-codes-table.svelte) consultata il 14 dicembre 2026, incluso 97 per temporale intenso. I test hanno una fixture indipendente e non richiedono API live; la disponibilità di un codice nel mapping non implica che ERA5 lo emetta.
+
+`WeatherCell` distingue AVAILABLE, MISSING, NOT_APPLICABLE, OUT_OF_COVERAGE, PENDING_PUBLICATION e FAILED. Il valore è presente solo nello stato AVAILABLE; un errore tipizzato è obbligatorio solo in FAILED. La condizione UNKNOWN resta un valore disponibile, diverso dal codice mancante. `DataProvenance` richiede esplicitamente fonte Open-Meteo, dataset ERA5, natura REANALYSIS, coordinate richieste e coordinate della griglia separate, fuso e istante di recupero: non descrive una misurazione di stazione locale.
+
+```sh
+python3 -B tools/verify.py domain-weather-android-web
+```
+
+Le fixture `WeatherSemanticsTest` provano tutti i codici documentati, codici non supportati, zero/null, media indipendente da min/max, misure mancanti indipendenti, stato non applicabile integrato col calendario, provenienza ERA5 ed errori/stati coerenti. La suite esegue solo questi test su Android host/JVM e JS browser, con output nuovi esterni e lock frozen. Parsing HTTP, copertura, rendering e traduzioni arrivano nei task data/UI; Native resta nel gate 9.1.
+
+## Task 10.1 — Android Koin/MVI
+
+Android usa Koin 4.1.1 nel solo androidApp: `ClimateApplication` avvia il container dal manifest; `androidModule()` crea definizioni nuove per ogni istanza Koin, espone AppGraph application-scoped e GetAppInfo, e registra HomeViewModel con la DSL ViewModel corrente. La factory del modulo evita condivisione accidentale di singleton tra container di test. MainActivity acquisisce il ViewModel con il delegate Koin lifecycle-aware; AppContainer e ViewModelProvider.Factory manuali sono rimossi. Shared, iOS e web non dipendono da Koin.
+
+`HomeIntent.Initialize` carica GetAppInfo una sola volta. Il ViewModel riceve il caso d'uso tramite costruttore e pubblica StateFlow read-only; HomeMessage.InfoLoaded passa per un reducer puro che produce HomeUiState immutabile. HomeScreen renderizza solo lo stato, raccolto con collectAsStateWithLifecycle. Non sono aggiunti controlli, loading, retry o Effect artificiali alla schermata informativa; i job/client asincroni arriveranno con le feature data/UI. Una rotazione conserva il ViewModel nel ViewModelStoreOwner.
+
+```sh
+# Richiede dispositivi API 26 e 36 entrambi avviati e SDK esistente in ANDROID_HOME.
+python3 -B tools/verify.py android-koin-mvi
+```
+
+Il gate controlla versioni Koin/lifecycle risolte, compila la build Android autonoma e seleziona solo AndroidKoinGraphTest/HomeMviTest. I test verificano grafo, fake/isolamento, binding mancanti, ownership/chiusura, reducer e Intent idempotente; nessun Koin globale sopravvive ai test. Dopo i report JVM, il runner installa/avvia l'APK e verifica la sentinella UI su entrambe le API. Runtime mancanti, soli skip, classi assenti o valori errati falliscono. Output/cache esterni e lock frozen; nessuna certificazione browser/Apple/Native. I lock applicativi sono generati durante la migrazione, non nelle prove.
+
+La workflow manuale `.github/workflows/android-koin-mvi.yml` richiede un runner self-hosted già predisposto con JDK 17, SDK/Gradle/Python e API 26/36 in esecuzione; non installa runtime e non viene eseguita automaticamente nelle PR. La CI standard continua a verificare la baseline Android/web separatamente. Nessuna workflow è stata eseguita da questa sessione.
 
 ## Specifiche
 

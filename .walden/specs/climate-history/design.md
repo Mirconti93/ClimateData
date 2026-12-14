@@ -1,9 +1,9 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-11T12:11:36Z
-last_modified: 2026-12-11T12:11:36Z
-approved_fingerprint: sha256:a290eb10f6c401e4bfbbca8c359a0a6f7cba81aa519e235326821e356abc7386
+approved_at: 2026-12-14T14:27:51Z
+last_modified: 2026-12-14T14:27:51Z
+approved_fingerprint: sha256:5b413f1dd7a2b505905748e611e442568d83c9f31f4955464d96e6eba69a0b9f
 source_requirements_approved_at: 2026-12-10T16:48:09Z
 source_requirements_fingerprint: sha256:00d1ee2978fea940f8c2d73a60432b44ea583e95370794e6a75185de2c10473b
 ---
@@ -17,7 +17,7 @@ ClimateData confronta temperatura e condizioni meteorologiche giornaliere di una
 Decisioni esplicite dell'utente:
 
 - Un modulo Kotlin Multiplatform comune per domain e data, con presentation separate.
-- Android con Jetpack Compose, iOS con SwiftUI, web con Kotlin/JS e DOM.
+- Android con Jetpack Compose, pattern MVI e dependency injection Koin nel solo androidApp; iOS con SwiftUI, web con Kotlin/JS e DOM. Koin/MVI Android richiesti dall'utente il 14 dicembre 2026; nessuna migrazione implicita delle altre presentation.
 - Temperature giornaliere minima, media e massima; condizione meteorologica giornaliera.
 - Prima versione personale/non commerciale, accesso diretto alle API gratuite Open-Meteo, senza backend applicativo né credenziali.
 
@@ -61,7 +61,7 @@ bootstrap -> costruzione di repository e casi d'uso
 
 Domain e data sono package distinti nello stesso modulo, come richiesto. `data` e DTO sono `internal`; il domain non importa `data`, bootstrap, Ktor, serialization, Android, UIKit, SwiftUI o DOM. La separazione interna non è imposta da due moduli Gradle: un test architetturale verifica gli import. Le presentation accedono a una factory pubblica di bootstrap ma non alle implementazioni data.
 
-<!-- assumed: dependency injection manuale, senza framework DI, per il grafo ridotto della prima versione -->
+La DI Android usa Koin con moduli nel composition root di androidApp. Il bootstrap shared rimane manuale e framework-agnostic, come i composition root iOS/web; i ViewModel Android ricevono i casi d'uso tramite costruttore. Non introdurre Koin, annotazioni DI o stato MVI in shared.
 
 ### Stack e compatibilità
 
@@ -76,7 +76,9 @@ Revisione dell'11 dicembre 2026: l'utente richiede Gradle **9.5.1** e autorizza 
 | Android Gradle Plugin | 9.1.0 |
 | JDK per Gradle e target JVM | 17 |
 | Android | minSdk 26, compileSdk/targetSdk 36; SDK Build Tools 36.0.0 |
-| UI Android | Jetpack Compose BOM 2025.10.01, Activity Compose 1.11.0 |
+| UI Android | Jetpack Compose BOM 2025.10.01, Activity Compose 1.11.0; MVI con StateFlow e reducer puro |
+| DI Android | Koin `koin-android` 4.1.1, DSL Kotlin senza KSP/annotazioni/plugin aggiuntivi |
+| Stato/test Android | Lifecycle runtime-compose 2.9.4, coroutines-test 1.10.2, koin-test-junit4 4.1.1 |
 | Apple | Xcode 26.4, Swift del toolchain, deployment iOS 16.0+ |
 | Web | Kotlin/JS IR, ES2015, DOM tramite kotlin-dom-api-compat 2.4.21 |
 | Coroutines | kotlinx-coroutines 1.10.2 |
@@ -108,7 +110,7 @@ Su autorizzazione esplicita dell'utente, il recupero toolchain e lo smoke inizia
 - Il task 1.2 riguarda schermata Compose e pagina DOM che consumano il caso d'uso fake comune. Richiede test UI Android su API 26/36 e test browser sui tre engine previsti. L'assenza di Xcode non impedisce questo percorso.
 - Un task Apple dedicato conserva gli obblighi estratti da 0.1 e 1.2: versioni effettive, lock dei target Native, framework simulatore, import Swift con deployment iOS 16, entry point SwiftUI e XCUITest della sentinella. Resta pending fino alla disponibilità di Xcode/simulatore; non viene dichiarato passed o rimosso dal piano. Prima di dichiarare completa l'integrazione dei tre target, questo task deve passare.
 - Il profilo Gradle esplicito `verificationTargets=android-web` può escludere la configurazione dei target Apple per le prove Android/web. Il default `all` mantiene i target Apple; una prova Apple o inter-target non deve usare il profilo parziale. Il runner espone suite distinte: nessuno skip iOS viene convertito in un successo complessivo.
-- Questa deroga di sequenza riguarda solo migrazione e smoke iniziali. Non riduce implicitamente le suite Native, bridge o accettazione dei task successivi, che mantengono i propri prerequisiti; un ulteriore rinvio richiederà revisione esplicita.
+- La separazione iniziale resta valida; la revisione seguente estende il rinvio soltanto alla sequenza di implementazione del dominio. Le suite bridge, data, UI e accettazione successive mantengono i propri prerequisiti, senza ulteriori deroghe implicite.
 - Report e README distinguono Android/web verificati da Apple non eseguito. La consegna completa resta bloccata dal task Apple pending; non si applica alcuna deroga di release implicita.
 
 Alternativa considerata: tenere un unico task incompleto finché Xcode non è disponibile. È più semplice formalmente ma blocca la progressione Android/web già autorizzata; si preferiscono gate separati e verificabili, senza eliminare copertura.
@@ -116,6 +118,21 @@ Alternativa considerata: tenere un unico task incompleto finché Xcode non è di
 Alternative rivalutate: conservare Gradle 8.13 con la vecchia matrice sarebbe una migrazione minore ma contraddice la richiesta; cambiare solo il wrapper manterrebbe Kotlin/AGP fuori dalle gamme documentate. La migrazione coordinata usa plugin ufficiali senza aggiungere moduli o fallback legacy; il costo accettato è l'adeguamento di DSL, test e toolchain Apple.
 
 Browser supportati: Chrome 131+, Firefox 133+, Safari 18.2+, inclusi browser mobili corrispondenti. Prove di rendering e interoperabilità su Chromium, Firefox e WebKit; verifica manuale su Safari reale. Per Android si verificano API 26 e 36; per iOS il deployment minimo e un simulatore iOS 26.4, con verifica su iOS 16 ove disponibile prima di dichiarare supporto testato a quel runtime.
+
+#### Anticipo del dominio Android/web con gate differiti
+
+Revisione del 14 dicembre 2026, proposta su scelta dell'utente: anticipare il dominio mentre lo smoke browser e il toolchain Apple restano indisponibili. Nessun requisito, target minimo, versione o criterio di accettazione cambia. La revisione modifica soltanto sequenza e separazione delle prove; non certifica le piattaforme rinviate.
+
+- Ambito anticipabile: validazione degli input e Clock, pianificazione N+1/bisestili, modelli meteo e semantica WMO (lavoro previsto nei task 2.1–2.3). La logica e le fixture restano in `shared/commonMain` e `shared/commonTest`; non vengono introdotte copie JVM o JS.
+- Prerequisito: approvazione della catena revisionata e riverifica riuscita di 0.1 e 1.1 sul codice corrente tramite `walden verify climate-history`. Il successo storico o un'evidenza stale-code/stale-spec non basta. Lo smoke UI Android già eseguito su API 26/36 è un risultato parziale utile, non il completamento di 1.2.
+- Le prove iniziali del dominio vengono separate in suite con suffisso `-android-web`: test host Android/JVM e test Kotlin/JS nel browser Chromium/Chrome disponibile, con profilo esplicito `verificationTargets=android-web`. Non richiedono avvio dell'app web o Firefox/WebKit, perché provano la logica comune e non la compatibilità delle presentation. Runtime richiesti assenti, zero test o soli skip fanno fallire anche queste prove.
+- Un gate di recupero Native dedicato (nuovo task 9.1 nel gruppo 9, senza rinumerare gli ID esistenti) esegue le stesse fixture e asserzioni su Kotlin/Native dopo il gate Apple 1.3. Le suite complete `domain-validation`, `domain-calendar` e `domain-weather` conservano JVM, JS e Native con profilo `all`; il gate di recupero le riesegue integralmente. Una suite parziale non è alias di una suite completa e non stampa il suo PASS.
+- Sequenza da rappresentare nel piano revisionato: 0.1 e 1.1 riverificati → 2.1 → 2.2 → 2.3 su Android/web → migrazione Android Koin/MVI (nuovo 10.1) → completamento dello smoke 1.2 → gate Apple 1.3 → recupero inter-runtime 9.1 → task successivi. Il piano userà l'ordine dichiarato dei gruppi: 0, 2, 10, 1, 9, 3–8; non presumerà che l'ordine numerico sia ancora l'ordine di esecuzione. Ogni gruppo mantiene i propri sottotask contigui, come richiesto dalla CLI Walden. Il gruppo 2 certifica soltanto il dominio Android/web; il dominio inter-target resta incompleto finché il gruppo 9 non è verificato. Il gruppo 1 non è completo senza 1.2 e 1.3.
+- Gli obblighi dello smoke 1.2 restano invariati: Android API 26/36 e avvio web con sentinella su Chromium/Firefox/WebKit. I browser mancanti sono rinviati, non saltati nelle prove complete. Il gate Apple e la prova Native restano pending finché eseguibili; nessuna installazione o selezione globale del toolchain è autorizzata dalla revisione.
+- Per avanzare oltre il gruppo dominio sono richiesti tutti i gate differiti. Data, bridge, presentation, accettazione e accessibilità non vengono convertiti in profili parziali da questa revisione. La consegna inter-target e la release restano bloccate da task pending, senza waiver impliciti.
+- Prove read-only, output/cache/report nuovi esterni, lockfile congelati e controlli di test realmente eseguiti mantengono il contratto corrente. Il piano dovrà rendere verificabili sia il passaggio parziale sia il recupero completo con comandi distinti.
+
+Alternativa considerata: mantenere 2.1–2.3 indivisibili e lasciare anche l'implementazione del dominio bloccata da Native. Conserva meno gate, ma non consente l'avanzamento richiesto. Si preferisce un solo gate di recupero aggiuntivo, senza moduli applicativi nuovi né riduzione della matrice finale.
 
 ## Options Considered
 
@@ -142,7 +159,7 @@ Si sceglie `models=era5`: copertura dal 1940, disponibilità delle variabili ric
 
 - Quattro unità applicative: un modulo condiviso, due moduli Gradle UI, un progetto Xcode; nessun ulteriore modulo domain/data o UI comune.
 - Un client HTTP riutilizzabile per istanza applicativa; due repository e pochi casi d'uso.
-- Nessun database, servizio DI, framework web, wrapper React, SDK meteo non ufficiale o pipeline di esportazione JS/TypeScript.
+- Nessun database, framework web, wrapper React, SDK meteo non ufficiale o pipeline di esportazione JS/TypeScript. Un solo framework DI, Koin, confinato ad Android su scelta dell'utente; nessun framework MVI aggiuntivo o classe base generica obbligatoria.
 - Il web è scritto in Kotlin e consuma direttamente la variante JS di `shared`, senza esportare classi Kotlin a TypeScript.
 - Il bridge iOS adatta chiamate e cancellazione, non ospita stato UI o regole meteorologiche.
 - Revisione di semplicità: il confronto usa valori giornalieri e navigazione per data; una griglia gigante di 21 colonne o un motore grafico non sono necessari.
@@ -178,11 +195,25 @@ Nessun retry automatico illimitato. Su 429 si sospende la coda, si conserva il p
 
 Ogni piattaforma possiede `DraftQuery`, `submittedQuery`, stato di ricerca geografica e stato del confronto. Un contatore monotono `requestId` separa le interrogazioni. Nuovo invio: cancella il job precedente e accetta aggiornamenti soltanto se l'identificativo coincide. Anche la ricerca geografica applica questa protezione. Modificare il modulo non modifica le etichette dei risultati già ottenuti.
 
-- Android: `ClimateViewModel`, coroutine in `viewModelScope`, stato osservabile da Compose; chiusura del client al termine del relativo scope applicativo.
+- Android: `ClimateViewModel` con pattern MVI, constructor injection dei casi d'uso risolti da Koin e coroutine in `viewModelScope`. Un solo UiState immutabile esposto come StateFlow read-only; Compose emette Intent espliciti e raccoglie lo stato con collectAsStateWithLifecycle. Il reducer è puro; gli esiti delle coroutine diventano messaggi interni distinti dagli Intent utente. La UI non chiama repository e non aggiorna direttamente lo stato. Il client application-scoped non viene chiuso dal singolo ViewModel.
 - iOS: modello Swift `@MainActor ObservableObject`; `ClimateShared` espone da `iosMain` una façade di interoperabilità con callback e handle `cancel()`. Callback consegnate sul main dispatcher, chiusura idempotente e cancellazione del job padre. L'adattatore usa oggetti/enum esportabili e date ISO, evitando Flow, generics complessi e dipendenza dall'export Swift sperimentale. Gli errori attesi sono valori, non eccezioni Kotlin non dichiarate. Il view model Swift resta in `iosApp` [S7].
 - Web: controller Kotlin/JS con `CoroutineScope` posseduto dall'applicazione; controlli DOM nativi, dipendenza Gradle da `shared`, nessun `@JsExport` richiesto. Distruggere il controller cancella i job e chiude il client.
 
 La factory bootstrap costruisce repository e casi d'uso con Clock e scheduler iniettabili. Test e UI possono ricevere implementazioni fake dei contratti senza conoscere data.
+
+### Android — Koin e MVI
+
+Revisione proposta il 14 dicembre 2026. Questa scelta riguarda solo androidApp: non cambia requisiti funzionali, toolchain o gate browser/Apple/Native già concordati. La vertical slice informativa esistente va migrata prima dello smoke 1.2; il dominio 2.1 già implementato resta indipendente da DI e presentation. Nel piano successivo aggiungere un task di migrazione Android dedicato prima di 1.2, con ID nuovo e gruppo contiguo, preservando tutti gli ID foglia esistenti e gli obblighi dei gate differiti.
+
+**Dependency injection.** Application Android dichiarata nel manifest avvia Koin una sola volta con androidContext e moduli locali. I binding espliciti espongono il bootstrap shared tramite API pubbliche, i casi d'uso tramite factory/single adeguati e i ViewModel con la DSL ViewModel corrente della versione 4.1.1 [S16]. L'Activity acquisisce il ViewModel con il delegate lifecycle-aware Koin e passa `state`/`onIntent` al composable puro: non serve introdurre anche koin-androidx-compose. AppContainer e ViewModelProvider.Factory manuali attuali vengono sostituiti dal wiring Koin. Né i ViewModel né il dominio implementano KoinComponent o usano get/inject come service locator. Le implementazioni data internal restano accessibili solo al bootstrap shared.
+
+**Flusso MVI.** `HomeIntent`/`HomeUiState`/reducer migrano la schermata informativa, senza loading o retry artificiali; `ClimateIntent`/`ClimateUiState`/reducer coprono in seguito ricerca, selezione, modifica input, Submit e Retry nei task Android. Il ViewModel possiede MutableStateFlow privato e pubblica StateFlow read-only. Gli Intent e i messaggi interni di completamento sono elaborati in ordine deterministico; il reducer produce il nuovo stato senza rete, clock, coroutine o accesso a Koin. Side effect e casi d'uso sono eseguiti fuori dal reducer in viewModelScope. Un nuovo invio cancella il job precedente e assegna requestId; completamenti obsoleti sono scartati anche se arrivano dopo la cancellazione. La query inviata e i risultati visibili non cambiano quando viene editato soltanto il draft.
+
+**Stato ed effetti.** Caricamento, errori per campo, risultati parziali, fonte e indisponibilità sono stato durevole, non eventi monouso. Navigazione o snackbar, se realmente necessari, usano un canale di Effect separato, senza replay di effetti già consumati; il consumo è lifecycle-aware e la politica per subscriber assenti è esplicita. Non introdurre Effect quando l'esito può essere rappresentato correttamente nello stato. ViewModel/job sono legati al ViewModelStoreOwner; una rotazione non ricrea il grafo application-scoped o rilancia richieste automaticamente. Non si aggiunge persistenza/process-death recovery fuori ambito. Resource ownership resta esplicita: il ViewModel cancella i propri job, le risorse di grafo condivise restano vive per gli altri consumer; scope locali posseduti vengono chiusi idempotentemente.
+
+**Test e gate.** Test JVM mirati del grafo con KoinApplication isolata, fake deterministici e chiusura a fine test; nessun contesto Koin globale sopravvive alla suite. Verificare risoluzione di ViewModel/casi d'uso, fallimento per binding mancante e identità delle risorse scoped. Test del reducer puro e Intent → UiState con dispatcher/Clock iniettati, stato iniziale, input invalido senza HTTP, query inviata immutabile, retry e risposta obsoleta; i casi di ricerca/confronto restano nei rispettivi task futuri, senza anticipare feature non implementate. Test UI Android API 26/36 dell'avvio Application/Activity e della sentinella dopo migrazione; la sola risoluzione del grafo non prova manifest o rendering. Estendere i controlli architetturali contro Koin/Intent/reducer UI in shared. Prove mirate con output nuovi esterni e lock frozen; aggiornare i lock solo durante l'implementazione.
+
+**Versioni e alternative.** Koin 4.1.1 è fissato perché gli artefatti e i sorgenti ufficiali consultati ne confermano disponibilità e API; il POM dichiara Kotlin stdlib 2.1.21 e lifecycle 2.9.3 [S16], mentre il progetto mantiene Kotlin 2.4.21 e lifecycle 2.9.4. Questi metadati non sono una prova di compatibilità della build: risoluzione, lock e test reali devono confermarla nel task di migrazione. Non aggiornare automaticamente Compose, Kotlin, AGP o librerie applicative preesistenti. DI manuale è più piccola ma non soddisfa la nuova scelta dell'utente; Hilt richiede tooling aggiuntivo ed è scartato. MVI manuale con reducer/ViewModel è sufficiente: Orbit/Redux o altri framework aumenterebbero le dipendenze senza necessità. Il costo accettato è una nuova dipendenza Android e test espliciti di grafo/stato; il beneficio è wiring uniforme e transizioni verificabili.
 
 ## Data Models
 
@@ -294,11 +325,11 @@ Attribuzioni visibili nella sezione risultati/informazioni: Open-Meteo con link,
 
 ## Testing Strategy
 
-- Unit test domain in `commonTest`: validazione, Clock/fuso, piano N+1, cross-year, bisestili, copertura e condizioni WMO; stessa logica eseguita su JVM, JS e Native.
+- Unit test domain in `commonTest`: validazione, Clock/fuso, piano N+1, cross-year, bisestili, copertura e condizioni WMO; stessa logica eseguita su JVM, JS e Native. Per l'anticipo del solo dominio, prove iniziali JVM/Android-host e JS browser con nomi `-android-web`, seguite dal gate di recupero delle suite complete sui tre runtime. Il gruppo dominio non è completo senza il recupero Native.
 - Data contract con Ktor MockEngine: fixture JSON, URL/parametri, null, array errati, errori, timeout, 429/Retry-After, date recenti e coordinate della griglia. Nessuna rete esterna nei test deterministici.
 - Test orchestratore con clock/scheduler finti: concorrenza <=2, distanziamento, deduplicazione, cancellazione e successi parziali.
 - Test architetturali: import vietati nel domain, `internal` per data, nessun framework UI in shared.
-- Android: test ViewModel e Compose UI su emulatore, TalkBack manuale.
+- Android: test grafo Koin isolato, reducer puro e flusso MVI Intent → UiState, coroutine/cancellazione e race; test Application/Compose UI su emulatori API 26/36, TalkBack manuale.
 - iOS: XCTest per bridge e view model Swift, XCUITest dei flussi, VoiceOver manuale.
 - Web: test Kotlin/JS browser più E2E su Chromium/Firefox/WebKit con fixture HTTP; tastiera e screen reader, Safari reale per completare la copertura dichiarata.
 - Smoke live opt-in su pochi giorni e geocoding, non prova obbligatoria di ogni test o di ogni anno storico.
@@ -320,7 +351,8 @@ Non sono stati creati codice applicativo, wrapper Gradle o progetto Xcode; nessu
 
 | Prova | Risultato osservabile |
 | --- | --- |
-| Integrazione minima Android/web | avvio Android API 26/36 e web JS sui tre engine che invocano lo stesso caso d'uso fake; prove UI del valore sentinella |
+| Migrazione Android Koin/MVI | grafo isolato e ViewModel risolti, reducer e Intent/stato deterministici, assenza DI/UI in shared e avvio Application/Activity con sentinella su API 26/36 |
+| Integrazione minima Android/web | avvio Android API 26/36 tramite Koin/MVI e web JS sui tre engine che invocano lo stesso caso d'uso fake; prove UI del valore sentinella |
 | Integrazione minima Apple differita | framework ClimateShared importabile da SwiftUI con deployment iOS 16, avvio sul simulatore iOS 26.4 e XCUITest della stessa sentinella; obbligatoria prima di dichiarare completa l'integrazione dei tre target |
 | Query Legnano agosto 2025, N=20 | esattamente 21 descrittori; 30 giorni per serie nella fixture completa |
 | Input invalido | messaggio corretto e contatore chiamate meteo pari a zero |
@@ -338,7 +370,7 @@ I nomi dei test e i comandi riproducibili saranno fissati nei task, non inventat
 | Requirement | Covered By |
 | --- | --- |
 | `R1` | Ricerca geografica; Geocoding; fixture risultati, vuoto, offline e omonimi; UI selezione |
-| `R2` | Moduli e dipendenze; stack; bootstrap; test architetturali; build minima dei tre target |
+| `R2` | Moduli e dipendenze; stack; bootstrap; Koin/MVI confinati ad Android; test architetturali e di grafo; build minima dei tre target |
 | `R3` | DailyWeather; archivio; mapping WMO e null; date locali; UI con unità e testo |
 | `R4` | ValidateComparisonQuery; calendario 1–9999; Clock iniettato; form; prove zero HTTP su errori |
 | `R5` | BuildComparisonPlan; N+1; algoritmo bisestili/cross-year; fixture condivise su JVM/JS/Native |
@@ -372,5 +404,6 @@ Fonti ufficiali: ricerca iniziale del 10 dicembre 2026; revisione toolchain dell
 - [S13] AGP 9.1.0, requisiti Gradle/JDK/SDK: https://developer.android.com/build/releases/agp-9-1-0-release-notes
 - [S14] Plugin Android per KMP e migrazione DSL/test: https://developer.android.com/kotlin/multiplatform/plugin
 - [S15] Kotlin integrato in AGP 9, allineamento KGP e compilerOptions: https://developer.android.com/build/migrate-to-built-in-kotlin
+- [S16] Koin 4.1.1, fonti ufficiali consultate il 14 dicembre 2026: POM https://repo.maven.apache.org/maven2/io/insert-koin/koin-android/4.1.1/koin-android-4.1.1.pom e https://repo.maven.apache.org/maven2/io/insert-koin/koin-core-jvm/4.1.1/koin-core-jvm-4.1.1.pom; avvio/context Android https://github.com/InsertKoinIO/koin/blob/4.1.1/projects/android/koin-android/src/main/java/org/koin/android/ext/koin/KoinExt.kt; DSL ViewModel e segnalazione del nuovo package https://github.com/InsertKoinIO/koin/blob/4.1.1/projects/android/koin-android/src/main/java/org/koin/androidx/viewmodel/dsl/ModuleExt.kt.
 - [S10] AGP 8.11 (baseline precedente, non normativa per la revisione): https://developer.android.com/build/releases/past-releases/agp-8-11-0-release-notes
 - [S11] Metadati delle dipendenze: https://repo.maven.apache.org/maven2/io/ktor/ktor-client-core/3.3.1/ktor-client-core-3.3.1.pom e https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-datetime/0.7.1/kotlinx-datetime-0.7.1.pom

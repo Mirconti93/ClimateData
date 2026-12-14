@@ -82,7 +82,40 @@ def toolchain_android_web() -> None:
     android_web()
 
 
-SUITES = {"architecture": architecture, "toolchain-android-web": toolchain_android_web}
+def domain_validation_android_web() -> None:
+    from domain import validation_android_web
+    validation_android_web()
+
+
+def domain_calendar_android_web() -> None:
+    from domain import calendar_android_web
+    calendar_android_web()
+
+
+def domain_weather_android_web() -> None:
+    from domain import weather_android_web
+    weather_android_web()
+
+
+def android_koin_mvi() -> None:
+    from android_koin import android_koin_mvi as execute
+    execute()
+
+
+def integration_smoke_android_web() -> None:
+    from web_smoke import integration_smoke_android_web as execute
+    execute()
+
+
+SUITES = {
+    "architecture": architecture,
+    "toolchain-android-web": toolchain_android_web,
+    "domain-validation-android-web": domain_validation_android_web,
+    "domain-calendar-android-web": domain_calendar_android_web,
+    "domain-weather-android-web": domain_weather_android_web,
+    "android-koin-mvi": android_koin_mvi,
+    "integration-smoke-android-web": integration_smoke_android_web,
+}
 
 
 def main(args: list[str] | None = None) -> int:

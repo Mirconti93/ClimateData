@@ -45,3 +45,43 @@ Review this file before non-trivial work when the current request matches past m
 - Lesson: Un gate iniziale indivisibile rende inutilizzabile un rinvio per piattaforma se il piano continua a richiedere tutte le piattaforme per chiudere il primo task
 - Guardrail: Modellare gate e prove separati per la sequenza autorizzata, mantenendo Apple pending e obbligatorio per integrazione completa e senza waiver impliciti sulle suite successive
 
+### 2026-12-14T11:31:23Z | climate-history | execute
+- Trigger: Utente rende disponibile API 26 e rinvia temporaneamente i browser automatizzati mancanti nel task 1.2
+- Lesson: Una prova UI parziale Android può produrre risultati utili senza certificare il task Android/web completo
+- Guardrail: Tenere separato il runner parziale, dichiarare piattaforme e API realmente provate e lasciare pending il task finché la matrice approvata non è completa
+
+### 2026-12-14T13:09:03Z | climate-history | design
+- Trigger: Utente sceglie di anticipare il dominio Android/web con smoke browser e Apple ancora pending
+- Lesson: Un rinvio temporaneo dei runtime deve essere modellato come prove parziali nominative e gate di recupero, non come skip nascosti nei task completi
+- Guardrail: Limitare l'anticipo ai task di dominio, preservare fixture comuni e suite complete, riordinare esplicitamente il piano e richiedere tutti i gate prima dei task successivi
+
+### 2026-12-14T13:20:32Z | climate-history | tasks
+- Trigger: Piano riordinato validato in draft ma rifiutato in review: 2.4 intercalato dopo il gruppo 1 non rispetta la gerarchia Walden
+- Lesson: Gli ID dei sottotask richiedono un padre esplicito coerente e gruppi contigui; la validazione draft non dimostra il superamento del gate in-review
+- Guardrail: Modellare recuperi intercalati come nuovi gruppi con ID propri e validare anche in-review; se il vincolo cambia il Design approvato, riconciliare e chiedere nuova approvazione
+
+### 2026-12-14T14:06:13Z | climate-history | execute
+- Trigger: Task 2.1: lock JsTest ancora Kotlin 2.2.21; poi test JS con fusi IANA falliti; kotlinStorePackageLock rifiuta l'aggiornamento
+- Lesson: Una prova temporanea JVM non esercita il compilatore JS né la disponibilità della banca fusi: kotlinx-datetime JS richiede registrazione esplicita di js-joda timezone; store è un controllo frozen, non un generatore di aggiornamenti
+- Guardrail: Esercitare entrambi i runtime, consultare le istruzioni della versione datetime, inizializzare i fusi nell'infrastruttura JS e aggiornare i lock con task generatori espliciti prima di rieseguire prove frozen
+
+### 2026-12-14T14:22:43Z | climate-history | design
+- Trigger: Utente richiede Koin e MVI su Android e aggiorna i default della skill KMP
+- Lesson: Una preferenza architetturale di piattaforma non deve propagare DI o presentation nel dominio condiviso né modificare silenziosamente le altre UI
+- Guardrail: Confinare Koin/Intent/reducer/UI state ad androidApp, correggere tutti i documenti della skill, aggiungere gate Android di migrazione e riconciliare il piano prima di modificare codice
+
+### 2026-12-14T14:36:31Z | climate-history | execute
+- Trigger: Task 2.2: sostituzione monthNumber deprecato con Month.number fa fallire la compilazione e le riverifiche
+- Lesson: Una proprietà citata dalla deprecazione può essere un'estensione che richiede un import esplicito, non un membro del tipo
+- Guardrail: Controllare le API della versione risolta e rieseguire compilazione/test mirati dopo ogni correzione delle deprecazioni, prima di riverificare le evidenze precedenti
+
+### 2026-12-14T15:41:00Z | climate-history | execute
+- Trigger: Task 10.1: test di isolamento Koin falliti riusando Module tra container; fixture versioni richiede aggiornamento esplicito per Koin approvato
+- Lesson: Koin Module contiene factory singleton riutilizzabili: container isolati richiedono definizioni nuove, non soltanto KoinApplication distinte
+- Guardrail: Creare i moduli con funzioni factory, testare override e chiusura tra container concorrenti, preservare assert negativi e aggiungere Koin alla baseline delle versioni approvate
+
+### 2026-12-14T16:07:22Z | climate-history | execute
+- Trigger: Task 1.2: npm ci --prefix su directory temporanea fallisce malgrado package e lock copiati; esecuzione dalla directory stessa riesce
+- Lesson: Lo staging riproducibile delle dipendenze va eseguito con cwd esplicita: npm --prefix può cambiare la risoluzione della root del lock
+- Guardrail: Copiare package e lock in output esterni, eseguire npm ci con cwd su quella directory e testare che le prove non installino browser o riscrivano file nel repository
+
