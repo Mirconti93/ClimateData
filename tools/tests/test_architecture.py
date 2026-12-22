@@ -137,6 +137,20 @@ class ArchitectureTests(unittest.TestCase):
             source.write_text('package com.climatedata.data.remote\n// import SwiftUI\ninternal data class Dto(val text: String = "UIKit")\n')
             self.assertEqual([], violations(root))
 
+    def test_multiline_internal_dto_parameters_are_not_top_level_leaks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / BASE / 'data/remote/Dto.kt'
+            path.parent.mkdir(parents=True)
+            dto = 'package com.climatedata.data.remote\n@Serializable\ninternal data class Dto(\n val name: String,\n val latitude: Double,\n)\n'
+            path.write_text(dto)
+            self.assertEqual([], violations(root))
+            for leak in ('val leaked = 1', 'public fun leaked() = 0', 'class PublicDto(\n val name: String,\n)'):
+                path.write_text(dto + leak)
+                self.assertTrue(violations(root), leak)
+            path.write_text(dto.replace('internal data class', 'data class'))
+            self.assertTrue(violations(root))
+
     def test_presentation_cannot_import_internal_data(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

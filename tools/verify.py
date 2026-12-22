@@ -77,9 +77,84 @@ def architecture() -> None:
     run_tests(tests)
 
 
+def architecture_android() -> None:
+    # Explicit discovery: structural checks on frozen files remain allowed;
+    # browser/Apple execution suites are not prerequisites for Android.
+    loader = unittest.TestLoader()
+    tests = unittest.TestSuite()
+    for module in ("test_architecture", "test_verify", "test_android_koin", "test_android_profile"):
+        discovered = loader.discover(str(ROOT / "tools" / "tests"), pattern=f"{module}.py")
+        if discovered.countTestCases() == 0:
+            raise VerificationError(f"Missing mandatory Android checks: {module}")
+        tests.addTests(discovered)
+    run_tests(tests)
+    from android_profile import configuration_android
+    configuration_android()
+
+
+def toolchain_android() -> None:
+    from android_gates import toolchain_android as execute
+    execute()
+
+
+def integration_smoke_android() -> None:
+    from android_gates import integration_smoke_android as execute
+    execute()
+
+
 def toolchain_android_web() -> None:
     from toolchain import android_web
     android_web()
+
+
+def android_comparison() -> None:
+    from android_comparison import android_comparison as execute
+    execute()
+
+
+def android_query() -> None:
+    from android_query import android_query as execute
+    execute()
+
+
+def bootstrap_android() -> None:
+    from bootstrap import bootstrap_android as execute
+    execute()
+
+
+def comparison_execution_android() -> None:
+    from domain import comparison_android
+    comparison_android()
+
+
+def data_policy_android() -> None:
+    from domain import policy_android
+    policy_android()
+
+
+def data_archive_android() -> None:
+    from domain import archive_android
+    archive_android()
+
+
+def data_geocoding_android() -> None:
+    from domain import geocoding_android
+    geocoding_android()
+
+
+def domain_validation_android() -> None:
+    from domain import validation_android
+    validation_android()
+
+
+def domain_calendar_android() -> None:
+    from domain import calendar_android
+    calendar_android()
+
+
+def domain_weather_android() -> None:
+    from domain import weather_android
+    weather_android()
 
 
 def domain_validation_android_web() -> None:
@@ -109,7 +184,20 @@ def integration_smoke_android_web() -> None:
 
 SUITES = {
     "architecture": architecture,
+    "architecture-android": architecture_android,
+    "toolchain-android": toolchain_android,
+    "integration-smoke-android": integration_smoke_android,
     "toolchain-android-web": toolchain_android_web,
+    "android-comparison": android_comparison,
+    "android-query": android_query,
+    "bootstrap-android": bootstrap_android,
+    "comparison-execution-android": comparison_execution_android,
+    "data-policy-android": data_policy_android,
+    "data-archive-android": data_archive_android,
+    "data-geocoding-android": data_geocoding_android,
+    "domain-validation-android": domain_validation_android,
+    "domain-calendar-android": domain_calendar_android,
+    "domain-weather-android": domain_weather_android,
     "domain-validation-android-web": domain_validation_android_web,
     "domain-calendar-android-web": domain_calendar_android_web,
     "domain-weather-android-web": domain_weather_android_web,

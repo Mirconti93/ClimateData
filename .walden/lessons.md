@@ -85,3 +85,63 @@ Review this file before non-trivial work when the current request matches past m
 - Lesson: Lo staging riproducibile delle dipendenze va eseguito con cwd esplicita: npm --prefix può cambiare la risoluzione della root del lock
 - Guardrail: Copiare package e lock in output esterni, eseguire npm ci con cwd su quella directory e testare che le prove non installino browser o riscrivano file nel repository
 
+### 2026-12-21T11:43:19Z | climate-history | requirements
+- Trigger: Utente restringe la release ad Android e congela iOS/web: i precedenti rinvii restavano gate obbligatori prima di data e UI
+- Lesson: Un cambio di perimetro di release non si risolve rinviando ancora un gate multipiattaforma: requisiti e dipendenze devono distinguere target attivi e roadmap
+- Guardrail: Riaprire prima i requisiti, conservare codice ed evidenze storiche e approvare poi design e task con gate Android autonomi e recuperi iOS/web futuri
+
+### 2026-12-21T13:38:57Z | climate-history | tasks
+- Trigger: Validazione piano Android-first: Walden richiede copertura attiva di R8.AC1 anche se il requisito web è opzionale e differito
+- Lesson: Un criterio opzionale resta nel contratto deterministico e non può essere escluso dal piano con una sola dichiarazione narrativa di scope
+- Guardrail: Per target congelati conservare criteri e ID nella roadmap, fuori dal catalogo AC attivo, e validare la copertura prima di aprire la review Tasks; non aggiungere prove fittizie
+
+### 2026-12-22T11:58:35Z | climate-history | execute
+- Trigger: Preflight 11.1: walden verify aggiorna 5 prove ma fallisce 10.1 e 1.2; nessun Android API 26/36 in esecuzione (found [])
+- Lesson: La disponibilità storica degli emulatori non implica che i dispositivi richiesti siano attualmente avviati; un errore di preflight runtime non è una regressione di codice né un PASS del nuovo percorso Android
+- Guardrail: Prima delle riverifiche UI controllare i runtime Android API 26/36 attivi; in loro assenza fermarsi e richiedere il ripristino dell'ambiente senza alterare suite, ledger o checkbox per aggirare il blocco
+
+### 2026-12-22T13:30:35Z | climate-history | execute
+- Trigger: Avvio emulatori autorizzato: Small_Phone API 36 resta offline dopo il ripristino dello snapshot, poi avvia correttamente con cold boot
+- Lesson: Uno snapshot caricato con successo dal processo emulatore non prova che Android sia raggiungibile o abbia completato il boot
+- Guardrail: Attendere adb device e sys.boot_completed=1 e verificare API effettiva; su snapshot bloccato provare cold boot senza wipe dei dati prima delle prove UI
+
+### 2026-12-22T14:26:18Z | climate-history | execute
+- Trigger: Task 3.1: architecture-android segnala nove violazioni su parametri val di DTO internal con costruttore multilinea
+- Lesson: Il solo bilanciamento delle graffe non distingue una dichiarazione top-level da un parametro di costruttore Kotlin
+- Guardrail: Nei controlli di visibilità considerare anche parentesi tonde e quadre; aggiungere fixture per DTO internal multilinea accettati e dichiarazioni pubbliche successive rifiutate, senza formattare il codice per eludere il checker
+
+### 2026-12-22T14:36:44Z | climate-history | execute
+- Trigger: Preflight 3.2: cinque prove storiche Android/web falliscono dopo aggiunta commonTest coroutines-test in 3.1; jsTestNpmAggregated risolve coroutines-test e coroutines-test-js 1.10.2 non presenti nel lock JS
+- Lesson: Una nuova dipendenza commonTest modifica anche la risoluzione dei target congelati: generare il solo lock Android lascia non eseguibili i gate storici JS che Walden richiede di riverificare
+- Guardrail: Prima di aggiungere dipendenze commonTest valutare tutti i lock coinvolti e concordare l'eventuale riallineamento tecnico dei target differiti; non dichiarare sane le prove storiche né aggirare il blocco con skip o modifiche al ledger
+
+### 2026-12-22T15:02:45Z | climate-history | execute
+- Trigger: Riparazione autorizzata del piano: metadata Requirements spezzato e checkbox 11.2/11.3/3.1 deselezionate; riallineato lock JS coroutines-test 1.10.2
+- Lesson: Una correzione esatta del corpo può recuperare il fingerprint approvato originale senza riapprovare il contratto; i completamenti vanno ripristinati rieseguendo le prove tramite CLI, non modificando checkbox o ledger
+- Guardrail: Dopo modifiche accidentali confrontare il contratto originale, validare freshness dopo la riparazione minima, usare task complete per i completamenti da recuperare e verify per tutte le evidenze dopo cambi ai lock
+
+### 2026-12-22T15:31:19Z | climate-history | execute
+- Trigger: Task 3.3: dopo il fix di inferenza nullable in un assert, i timeout virtuali precedono le risposte MockEngine su dispatcher reale e falsano anche il conteggio in-flight
+- Lesson: Quando si testa una policy con timeout, scheduler e MockEngine devono condividere lo stesso TestCoroutineScheduler; il solo clock fake non rende deterministico l'HTTP simulato
+- Guardrail: Configurare esplicitamente il dispatcher MockEngine con StandardTestDispatcher del runTest, mantenere invariati gli assert e provare entrambe le direzioni di pausa geocoding/archivio; specificare il tipo nullable degli assert sui parametri URL
+
+### 2026-12-22T16:47:38Z | climate-history | execute
+- Trigger: Task 5.1: il runner query separato compilava ma non risultava registrato nel manifest test generato da AGP
+- Lesson: La presenza della classe e di un manifest sorgente non dimostra che un componente Instrumentation sia registrato nell'APK risultante
+- Guardrail: Controllare pm list instrumentation dopo l'installazione e usare il runner già configurato con selettori espliciti di suite; mantenere i casi e il protocollo bootstrap preesistenti
+
+### 2026-12-22T16:47:38Z | climate-history | execute
+- Trigger: Task 5.1: test selezione anticipava l'aggiornamento delle semantics Compose; su API 36 il controllo finale era fuori viewport
+- Lesson: Idle del main looper non implica semantics già aggiornate o controlli visibili; API recenti edge-to-edge richiedono inset espliciti
+- Guardrail: Sincronizzare i test con stato e risultati visibili, verificare la selezione effettiva, usare safeDrawing e fallback scroll anche quando il nodo offscreen esiste; entrambe le API restano obbligatorie senza ridurre assert
+
+### 2026-12-22T18:35:14Z | climate-history | execute
+- Trigger: Task 5.2: nove test host e cinque flussi UI API 26 passano, ma API 36 mostra dati accessibility obsoleti e la suite completa supera 600 secondi
+- Lesson: Una gerarchia UiAutomation in cache può restituire input e nodi superati anche quando lo snapshot applicativo è corretto; un PASS parziale per caso o API non certifica la matrice completa
+- Guardrail: Su API 34+ invalidare la cache quando si rileggono i nodi, verificare gli input effettivi e il testo nella scheda corretta; profilare e isolare i casi lenti con output incrementale e stack dei thread, senza aumentare timeout alla cieca né segnare completato il task
+
+### 2026-12-22T18:35:14Z | climate-history | execute
+- Trigger: Task 5.2: fake di una vecchia risposta non cancellabile attendeva il completamento della nuova query mentre occupava i due slot condivisi
+- Lesson: Un gate di test può creare un deadlock artificiale fra operazioni che condividono uno scheduler limitato
+- Guardrail: Usare attese non cancellabili finite negli scenari UI e test a tempo virtuale per l'ordine invertito; non far dipendere il rilascio degli slot dalla conclusione del lavoro in coda
+

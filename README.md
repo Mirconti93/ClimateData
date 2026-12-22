@@ -4,9 +4,11 @@ Applicazione Kotlin Multiplatform per il confronto meteorologico giornaliero di 
 
 ## Stato
 
-Struttura a quattro moduli completata con entry point Android, Web e SwiftUI e una schermata informativa locale. La vertical slice `AppInfoRepository → GetAppInfo → UI` verifica il collegamento tra layer senza dati meteo fittizi, chiamate esterne, database o autenticazione. Ricerca e confronto Open-Meteo restano da implementare.
+**Work in progress — task 5.2, non completato:** il codice corrente collega `Confronta`/retry agli snapshot shared e renderizza giorni/anni paginati, misure, condizioni, indisponibilità e attribuzioni. Sono passati 9 test host del confronto e i 5 flussi strumentati su API 26; in diagnostica API 36 sono passati valori/attribuzioni con testo ingrandito, retry e rotazione, ma la suite completa API 26/36 `python3 -B tools/verify.py android-comparison` resta bloccata dal timeout di 600 secondi su API 36. Non è un PASS multipiattaforma né un completamento Walden. Il prossimo intervento deve isolare/profilare i casi lenti e rieseguire la matrice completa e le regressioni query/bootstrap. Le descrizioni 5.1 sotto rappresentano l'ultimo step completato: il pulsante nel codice WIP è ora `Confronta`, non più la sola verifica dei parametri. Nessuna API live usata nelle prove.
 
-Android e Web compilati e testati; integrazione iOS predisposta ma **non compilata** su questo host. Le specifiche e lo stato dei task Walden non sono stati modificati: queste verifiche non equivalgono al completamento del gate del task 1.2.
+Struttura a quattro moduli completata con entry point Android, Web e SwiftUI e una schermata informativa locale. La vertical slice `AppInfoRepository → GetAppInfo → UI` verifica il collegamento tra layer senza dati meteo fittizi, chiamate esterne, database o autenticazione. Geocoding e archivio ERA5 condivisi hanno contratti e test MockEngine; la policy di recupero è provata con mock; l'orchestrazione del confronto è provata con repository fake; bootstrap e ownership Android sono collegati e provati; la UI di ricerca e validazione query è disponibile; rendering del confronto e retry visibile restano da implementare.
+
+**Release corrente: solo Android.** iOS e web sono congelati e differiti: sorgenti, configurazioni e fixture KMP sono preservati, senza promessa di compatibilità runtime con i prossimi sviluppi comuni. Le prove Android/web completate restano storia verificabile, non gate della release Android; iOS non è certificato. La ricerca UI è disponibile; il confronto resta da completare nel task 5.2.
 
 ```text
 shared/       domain e data comuni, senza presentation
@@ -20,6 +22,143 @@ Il progetto Apple si trova in `iosApp/ClimateData.xcodeproj`; non è un modulo G
 Le presentation dipendono dai contratti/casi d'uso Domain; solo i composition root locali creano `AppGraph`, che seleziona il repository Data. Domain non importa Data, bootstrap o infrastruttura. Shared non contiene UI, ViewModel, DOM o stato di presentation; nessuna app dipende da un'altra. Il confine Domain/Data è logico, non imposto da Gradle: lo proteggono controlli statici e review.
 
 La lettura informativa è locale e sincrona; Android la espone in uno UiState immutabile tramite StateFlow MVI, senza loading o retry artificiali. Per una futura sorgente remota implementare il contratto Domain nel package Data e cambiare il wiring in `AppGraph`; caricamento, errori e retry asincroni rimarranno nelle singole presentation.
+
+## Percorso attivo Android (task 11.1)
+
+Il profilo esplicito `-PverificationTargets=android` configura solo Android in shared e non include webApp nell'aggregatore. Vale dalla root e dalle build standalone shared/androidApp, incluse le sostituzioni composite. `all` (default) conserva Android/JS/iOS e `android-web` conserva Android/JS: non usare questi profili storici come prerequisito della release Android.
+
+```sh
+python3 -B tools/verify.py architecture-android
+```
+
+Il gate esegue controlli di confine, baseline e fixture negative, più test del runner (suite sconosciuta, test mancanti/falliti, report vuoti, zero test e soli skip). Verifica con Gradle reale la configurazione delle tre vie d'ingresso, target/source set/configurazioni effettivi e propagazione del profilo; non esegue build APK/AAR o prove UI. Output/cache di progetto temporanei esterni, lockfile congelati e nessuna installazione di runtime. Richiede Python 3.11+, JDK 17 e SDK Android già disponibili; non richiede Node, browser, Xcode, Kotlin/Native o emulatori. La configurazione può risolvere plugin/dipendenze Gradle nelle cache utente.
+
+Per comandi Android manuali aggiungere sempre il profilo, ad esempio `./gradlew -PverificationTargets=android :androidApp:assembleDebug` dalla root. Nel profilo Android anche gli aggregati build/check/clean/lockDependencies escludono webApp. Questi comandi manuali non sono le prove read-only: il runner imposta output/cache esterni per ogni invocazione.
+
+CI dedicata manuale: `.github/workflows/architecture-android.yml`, su host self-hosted già predisposto; non ancora eseguita in GitHub da questa sessione. La workflow storica `android-web.yml` resta disponibile solo su richiesta manuale, non come gate automatico Android. I file e le altre suite storiche restano preservati con il loro scope originale.
+
+I task 11.2 e 11.3 aggiungono i gate build/avvio e dominio descritti sotto; il solo gate di configurazione non li certifica. La riattivazione iOS/web richiede nuova pianificazione approvata, recupero toolchain e prove runtime; nessuno skip equivale a PASS.
+
+### Build e avvio Android autonomi (task 11.2)
+
+```sh
+python3 -B tools/verify.py toolchain-android
+python3 -B tools/verify.py integration-smoke-android
+```
+
+- `toolchain-android`: build reali standalone shared/androidApp e dalla root composite; asserzioni di profilo Android effettivo in tutte le build coinvolte, versioni risolte Gradle 9.5.1/JDK 17/Kotlin 2.4.21/AGP 9.1.0, AAR/APK non vuoti. Test mirati `AppInfoTest` (3 casi) e `AndroidKoinGraphTest`/`HomeMviTest` (7 casi), con classi attese e nessuno skip; niente browser/Node/Xcode/Native.
+- `integration-smoke-android`: grafo Koin e MVI con test mirati, APK e avvio reale Application/Activity/Compose su **entrambe API 26 e 36**. Verifica sentinella dal caso d'uso shared nella gerarchia UI dell'app. API 37 non sostituisce nessuna delle due; runtime assente, boot incompleto, APK o sentinella assenti fanno fallire. L'app viene installata/aggiornata sui due dispositivi e arrestata dopo la prova; non vengono installati SDK, emulatori o browser.
+- Entrambe le suite eseguono test negativi del runner; build/test sempre rieseguiti con output/cache/report esterni nuovi e lock frozen. Il test AppInfo non sostituisce le prove dominio dedicate del task 11.3 né l'accettazione finale. Nessuna chiamata Open-Meteo live.
+
+CI manuale `.github/workflows/integration-android.yml` su host self-hosted già predisposto con `ANDROID_HOME`, JDK/SDK e API 26/36 avviate; non ancora eseguita in GitHub da questa sessione. Probe Walden `android-adb` aggiunto; i probe Node/Xcode/Swift sono solo diagnostica storica, non prerequisiti Android. Le suite storiche `android-koin-mvi` e `integration-smoke-android-web` mantengono il proprio contratto e profilo Android/web; nessun PASS corrente certifica i target congelati.
+
+### Fixture comuni su Android-host/JVM (task 11.3)
+
+```sh
+python3 -B tools/verify.py domain-validation-android
+python3 -B tools/verify.py domain-calendar-android
+python3 -B tools/verify.py domain-weather-android
+```
+
+Le tre suite eseguono dalla build shared autonoma le **stesse classi commonTest**, senza copie o riduzioni delle fixture:
+
+| Suite | Classe mirata | Casi eseguiti |
+| --- | --- | --- |
+| domain-validation-android | QueryValidationTest | 17: input invalidi/zero richieste meteo, Clock e fuso, anno stabile |
+| domain-calendar-android | ComparisonPlanTest | 15: N+1, bisestili/cross-year, anno stabile, paginazione lazy |
+| domain-weather-android | WeatherSemanticsTest | 13: WMO, null/zero/ignoto, media e provenienza ERA5 |
+
+Ogni suite esegue anche 7 test del runner e verifica il profilo `verificationTargets=android` effettivo tramite gli stessi assert Gradle del task 11.1. Report in una directory temporanea nuova, test rieseguiti e lock frozen. Il controllo rifiuta report vecchi/esterni, classi assenti o diverse, zero test, skip, fallimenti, casi duplicati, riduzione dei conteggi originari o nomi critici mancanti. Nessuna API live e nessun prerequisito browser, JS, Native, Xcode o emulatore.
+
+Queste prove certificano **solo Android-host/JVM**, non il rendering UI né la compatibilità JS/Native. Le suite storiche `domain-*-android-web` restano invariate; il recupero dei runtime congelati richiede nuova pianificazione. La CI manuale `.github/workflows/domain-android.yml` usa un host già predisposto con Python/JDK 17/SDK Android, senza installazioni automatiche; non è stata eseguita in GitHub da questa sessione.
+
+### Geocoding condiviso Open-Meteo (task 3.1)
+
+```sh
+python3 -B tools/verify.py data-geocoding-android
+```
+
+`SearchLocations` e `LocationRepository` espongono un risultato tipizzato: successo con tutte le località nell'ordine del provider (anche elenco vuoto), oppure errore. Input blank fermato prima del repository; un secondo controllo impedisce HTTP blank anche nell'implementazione data internal. `OpenMeteoLocationRepository` riceve un client Ktor dall'esterno senza possederlo: GET HTTPS `/v1/search`, `name` codificato, `count=10`, `language=it`, `format=json`. DTO/mapping internal, nessuna dipendenza HTTP nel domain.
+
+`GeocodingContractTest` in commonTest esegue **13 test** con MockEngine: richiesta esatta e caratteri speciali, omonimi/ordine/contesto/coordinate selezionate, nessun taglio locale dei risultati, blank/zero HTTP, assenza di risultati, campi opzionali e sconosciuti, fusi assenti/non utilizzabili, rete, timeout, HTTP, cancellazione e payload malformati. I risultati con fuso non utilizzabile restano conservati; la validazione della query produce l'errore esplicito senza fallback al fuso del dispositivo. Messaggi e interazioni visibili sono provati separatamente dal gate 5.1, non da questi soli test data.
+
+La suite riusa il runner shared Android-host e i suoi 7 test negativi: report nuovi esterni, classe e casi attesi, zero skip, lock congelati e profilo Android effettivo. Nessuna API live. La dipendenza commonTest `coroutines-test` usa la versione già approvata 1.10.2; lock generato per Android-host, nessun aggiornamento toolchain o certificazione JS/Native. Scheduler e pausa condivisa su 429 sono nel gate 3.3 descritto sotto; wiring/ownership del client applicativo sono nel gate 12.1 descritto sotto. Il gate controlla il comportamento data/domain, non il rendering dei messaggi R1.
+
+### Archivio ERA5 e parsing rigoroso (task 3.2)
+
+```sh
+python3 -B tools/verify.py data-archive-android
+```
+
+`WeatherRepository.load` restituisce `WeatherLoadResult`: giorni e provenienza oppure errore tipizzato. L'adapter internal `OpenMeteoWeatherRepository` riceve client Ktor e Clock dall'esterno; non li crea né chiude. Richiede esplicitamente ERA5, quattro variabili giornaliere, gradi Celsius, date inclusive e fuso della località. Nessuna media derivata da min/max e nessuna conversione attraverso il fuso del dispositivo.
+
+Il parser controlla tipi numerici reali JSON (non stringhe/booleani), valori finiti, coordinate di griglia, date ISO uniche nella finestra, dimensioni degli array, unità e fuso restituito. Campi aggiuntivi ignorati; array di misure assenti/null producono misure mancanti, non zeri. Codice WMO ignoto distinto da codice assente. Array presenti ma incoerenti o metadata obbligatori assenti fanno fallire l'intera finestra. Liste di date vuote o parziali restano tali: non si inventano giorni né si dichiara qui completo il confronto.
+
+Provenienza: Open-Meteo, ERA5, rianalisi, coordinate richieste e di griglia distinte, fuso e istante da Clock iniettato. `ArchiveContractTest` esegue **15 test MockEngine** su Android-host, inclusi richiesta esatta, zero/null/media, array opzionali, codici ignoti, campi aggiuntivi, date e unità errate, fuso diverso dal dispositivo, valori non finiti, errori HTTP/rete/timeout e cancellazione. Il runner riusato esegue anche i 7 test negativi su report, classi/casi attesi e freschezza; output nuovi esterni e lock frozen. Nessuna API live, dipendenza nuova o attestazione JS/Native/UI.
+
+La firma dello spy di validazione è allineata al risultato completo senza rimuovere i suoi assert. Scheduler, copertura e pause Retry-After sono nel gate 3.3 descritto sotto; bootstrap/engine sono nel gate 12.1 descritto sotto. La CI manuale `domain-android.yml` include ora il gate archivio; non è stata eseguita in GitHub da questa sessione.
+
+### Copertura, finestre e scheduler condiviso (task 3.3)
+
+```sh
+python3 -B tools/verify.py data-policy-android
+```
+
+- `BuildRetrievalWindows` unisce intervalli sovrapposti/adiacenti per coordinate, fuso e modello ERA5 e produce chunk lazy di **massimo 366 date inclusive**; nessuna matrice N×giorni. Non elimina o modifica i descrittori delle serie del confronto. L'orchestrazione 4.1 usa queste finestre per distribuire i risultati alle serie.
+- Gli adapter geocoding e archivio richiedono un `RequestScheduler` iniettato: nel grafo applicativo **la stessa istanza** serve entrambi. Test congiunti verificano massimo **2 richieste in volo**, almeno **1 secondo fra avvii**, timeout di **30 secondi dopo l'attesa in coda**, rilascio degli slot e cancellazione del chiamante non convertita in timeout.
+- Un 429 restituisce errore tipizzato senza retry automatico e mette in pausa anche l'altra API; `Retry-After` supporta secondi e HTTP-date IMF-fixdate. Header assente/non interpretabile: pausa minima locale di un secondo. Le attese già in corso vengono rivalutate senza bloccare l'applicazione di una nuova pausa.
+- ERA5 pre-1940: zero HTTP per finestre totalmente fuori copertura e risultato `Unavailable`, senza inventare metadati di griglia. Finestre miste: richiesta limitata alla parte coperta e segmenti `OUT_OF_COVERAGE` conservati esplicitamente, anche se la parte coperta fallisce.
+- Solo un 400 con JSON `error=true` e range ammesso esplicito riconosciuto consente **un unico** recupero del prefisso: la coda resta `PENDING_PUBLICATION`. Un 400 generico resta errore; niente forecast/Best Match o tagli arbitrari. Null/date assenti nella coda recente (indicativamente cinque giorni) sono marcati come possibile ritardo di pubblicazione, senza garanzia di uscita a una data fissa; null storici restano misure mancanti.
+
+`RetrievalPolicyTest`: **18 test** con tempo virtuale e MockEngine sullo stesso dispatcher di test, più i 7 controlli negativi del runner. Coperti contatori HTTP, duplicati, chiavi diverse, grandi intervalli, entrambe le direzioni di pausa, timeout/cancel, serie pre-1940 conservate, copertura parziale, range recenti, 400 non interpretabili e recupero limitato. Regressioni di geocoding/archivio mantengono tutti i casi/assert precedenti, con lo scheduler iniettato. Nessuna API live, runtime JS/Native o nuova dipendenza; report/output esterni e lock frozen. Il completamento non certifica ancora progressi/parziale visibile, retry utente o wiring Koin: sono nei task successivi.
+
+### Snapshot progressivi e recupero parziale (task 4.1)
+
+```sh
+python3 -B tools/verify.py comparison-execution-android
+```
+
+`GetWeatherComparison.execute(query, onUpdate)` costruisce il piano N+1, unisce/suddivide le finestre con la policy esistente ed emette `ComparisonSnapshot` progressivi fino al risultato finale. Ogni esecuzione possiede il proprio stato; query e località inviate non dipendono dal draft UI. Due worker per esecuzione, non una coroutine per anno; il limite/spaziatura globali restano nel repository con scheduler applicativo condiviso.
+
+Gli snapshot contengono piano, finestre, risultati/errori, progressi e flag di caricamento. `completedWindows` conta gli esiti conclusi, inclusi errori e indisponibilità: non significa che tutti i dati siano disponibili. Le liste restituite dal repository vengono copiate prima della pubblicazione; nuovi aggiornamenti non mutano gli snapshot precedenti. `day(offset, position)` proietta il risultato sul calendario senza matrice N×giorni, conservando dati, provenienza e motivi di indisponibilità. Stato del giorno `null` significa non ancora caricato (con `isLoading` per il tentativo in corso), distinto da misura mancante o pubblicazione pendente.
+
+`retry(previous, onUpdate)` non accetta un draft: riprende la query originale e solo le finestre fallite/non caricate, conservando i successi e le finestre già classificate come indisponibili. Può riprendere l'ultimo snapshot pubblicato prima di una cancellazione, azzerando i vecchi flag in-flight. Nessun retry automatico. `CancellationException`, timeout del chiamante ed errori del consumer callback si propagano con cancellazione strutturata dei worker; le callback sono serializzate. I timeout/errori restituiti dal repository restano invece esiti tipizzati per finestra.
+
+`ComparisonExecutionTest`: **15 test** con repository fake e scheduler virtuale per progressi, snapshot indipendenti, N+1 anche con errori, parziale, retry originale/selettivo, ripresa dopo cancel, timeout, bisestili/cross-year, deduplicazione, indisponibilità, proprietà delle liste, sessioni isolate, grandi intervalli e callback. Il gate riusa i 7 test negativi del runner; profilo Android-host, output/report esterni nuovi e lock frozen. Regressione calendario verificata senza ridurre assert o fixture. Nessuna API live, engine/bridge JS/Apple o nuova dipendenza. Loading/parziale/retry **visibili** restano da provare nei task UI; wiring e ownership Android sono provati nel gate 12.1 descritto sotto.
+
+### Bootstrap e ownership Android (task 12.1)
+
+```sh
+python3 -B tools/verify.py bootstrap-android
+```
+
+`AppGraph.create(engine, clock, monotonicMillis)` è il composition root manuale shared: prende in carico engine/client, crea una sola istanza dello scheduler per geocoding e archivio ed espone `SearchLocations`, validazione e `GetWeatherComparison`. Il parametro temporale opzionale serve ai test deterministici; in produzione la spaziatura usa tempo monotono. La costruzione non esegue richieste. Ogni consumer ha un job posseduto dal grafo ma cancellato anche quando il chiamante viene cancellato; fermare un ViewModel non chiude il client e non cancella un altro consumer.
+
+`close()` è idempotente e atomico: cancella i job del grafo e chiude client/engine una volta sola. Dopo la chiusura le richieste sono rifiutate tramite cancellazione, non mascherate da errore di rete. `AppGraph()` senza argomenti conserva il solo caso informativo per i target congelati e non inventa un engine di fallback. `AndroidAppGraph.create()` in androidMain costruisce l'engine **OkHttp reale**; redirect e retry di connessione impliciti sono disabilitati. Manifest con permesso Internet e traffico cleartext disabilitato.
+
+Il modulo Koin Android costruisce il grafo application-scoped con factory sostituibile nei test e `onClose`; i ViewModel ricevono i casi d'uso tramite costruttore. Koin non entra in shared. La schermata informativa e il suo MVI restano invariati: nessuna ricerca HTTP viene avviata all'apertura.
+
+Il gate esegue **6 BootstrapTest shared**, **2 AndroidBootstrapTest host** e **3 casi strumentati per ciascuna API 26/36**: factory OkHttp sul runtime reale senza rete, grafi isolati e cancellazione tramite ViewModelStore sul main thread senza interrompere l'altro consumer. La strumentazione usa `android.app.Instrumentation` del sistema, con casi nominativi e conteggio/esito controllati dal runner: zero casi, duplicati, skip o errore non diventano PASS. Usa MockEngine 3.3.1 anche nei test Android (lock generati esplicitamente, poi frozen), senza nuove versioni o framework di test aggiuntivi. Il runner include 4 test negativi dedicati oltre ai 7 controlli dei report condivisi; APK/report/cache di progetto esterni nuovi. Nessuna API live né bridge Apple/JS.
+
+CI manuale dedicata `bootstrap-android.yml` su host già predisposto con JDK 17/SDK e dispositivi API 26/36 avviati, senza installazioni automatiche di runtime. La prova installa gli APK app/test e arresta le due applicazioni dopo ciascuna esecuzione. CI non eseguita in GitHub da questa sessione. Il gate UI ricerca/query 5.1 è descritto sotto; il confronto resta nel successivo 5.2.
+
+### Ricerca e modulo query Compose/MVI (task 5.1)
+
+```sh
+python3 -B tools/verify.py android-query
+```
+
+Dalla schermata iniziale scegliere **Cerca una località**. La descrizione della vertical slice precedente resta esplicitamente marcata come storica per conservare le prove iniziali, non come limite della ricerca corrente. Nessun HTTP viene avviato all'apertura.
+
+`ClimateViewModel` riceve `SearchLocations` e `ValidateComparisonQuery` tramite costruttore/Koin. Intent utente e messaggi interni sono distinti; reducer puro, UiState immutabile e StateFlow read-only osservato con `collectAsStateWithLifecycle`. Job di ricerca nel viewModelScope, cancellazione e requestId invalidato anche all'editing: completamenti obsoleti non possono sostituire i risultati attuali. Nessun repository, parsing calendario o service locator nella presentation.
+
+Il form espone ricerca e selezione esplicita fra tutti i risultati, etichette con regione/paese disponibili, date complete AAAA-MM-GG e N etichettato come anni precedenti escluso il riferimento. Stato loading, nessun risultato ed errore rete sono distinti; gli errori condivisi sono associati ai campi, compresi fusi assenti/non supportati. Safe drawing insets e scroll mantengono utilizzabili i controlli su API 26/36; tag semantici stabili non sostituiscono le etichette accessibili.
+
+**Limite intenzionale dello step:** il pulsante **Verifica parametri** valida e conserva la query inviata, separata dal draft, senza ancora caricare/renderizzare il confronto (5.2). Una conferma indica esplicitamente questa limitazione. Gli input invalidi non avviano HTTP meteo: il test host lo verifica anche con i casi d'uso shared reali e MockEngine. Datetime 0.7.1, già nella baseline, è dichiarato anche nel compile classpath Android per visualizzare le date validate; nessuna versione aggiornata, lock generati in implementazione e poi frozen.
+
+Il gate esegue **10 AndroidQueryFlowTest host**, **3 test del runner** e **4 flussi UI per ciascuna API 26/36**: omonimi/selezione/parametri validi, messaggi blank/vuoto/rete, invalidi e fusi, risposta obsoleta. La UI è Compose reale in MainActivity, alimentata da un grafo Koin fake isolato e controllata tramite azioni accessibility di piattaforma, non sole chiamate agli Intent. Sono verificati inserimento testo, click, messaggi visibili e stato risultante. Nessun hook di test in production né override del Koin globale.
+
+La strumentazione riusa il runner bootstrap registrato, selezionando `-e suite query`; il protocollo bootstrap senza argomenti resta invariato. Il runner controlla anche registrazione del componente, classi/casi/conteggi, entrambe le API, report freschi e APK non vuoti. Output/cache/report nuovi esterni, nessuna API live o certificazione assistiva umana. CI manuale `android-query.yml` su host già predisposto; non ancora eseguita in GitHub da questa sessione.
 
 ## Build indipendenti (Gradle Composite Build)
 
@@ -152,7 +291,7 @@ La suite usa directory temporanee nuove fuori dal repository, riesegue build e t
 
 Esito sulla nuova matrice: **27 test Python, 3 test shared host, 1 test ViewModel Android e 2 test web Chrome headless superati**, con AAR/APK/distribuzione web prodotti. Questa suite è la prova Android/web del task 0.1 secondo il piano rivisto, non una certificazione Apple. Test UI su emulatori e Firefox/WebKit appartengono a 1.2; compilazione/test Apple appartengono a 1.3. I lock delle configurazioni Native/non esercitate conservano ancora righe della baseline precedente: non sono certificati da 0.1 e vanno riallineati nel relativo gate prima di usarli.
 
-La CI dedicata `.github/workflows/android-web.yml` configura JDK 17 e gli SDK Android richiesti ed esegue architecture più toolchain-android-web; non dichiara successo sui target Apple e non è stata eseguita da questa sessione locale. Il probe Walden `verification-java` registra il JDK scelto dal runner, mentre `java` conserva la versione della shell per rendere visibili eventuali differenze.
+La CI storica e manuale `.github/workflows/android-web.yml` configura JDK 17 e gli SDK Android richiesti ed esegue architecture più toolchain-android-web; non è un gate della release Android corrente, non dichiara successo sui target Apple e non è stata eseguita da questa sessione locale. Il probe Walden `verification-java` registra il JDK scelto dal runner, mentre `java` conserva la versione della shell per rendere visibili eventuali differenze.
 
 ## Task 1.2 — evidenza storica dello smoke Android parziale
 
@@ -222,7 +361,7 @@ Le fixture `WeatherSemanticsTest` provano tutti i codici documentati, codici non
 
 Android usa Koin 4.1.1 nel solo androidApp: `ClimateApplication` avvia il container dal manifest; `androidModule()` crea definizioni nuove per ogni istanza Koin, espone AppGraph application-scoped e GetAppInfo, e registra HomeViewModel con la DSL ViewModel corrente. La factory del modulo evita condivisione accidentale di singleton tra container di test. MainActivity acquisisce il ViewModel con il delegate Koin lifecycle-aware; AppContainer e ViewModelProvider.Factory manuali sono rimossi. Shared, iOS e web non dipendono da Koin.
 
-`HomeIntent.Initialize` carica GetAppInfo una sola volta. Il ViewModel riceve il caso d'uso tramite costruttore e pubblica StateFlow read-only; HomeMessage.InfoLoaded passa per un reducer puro che produce HomeUiState immutabile. HomeScreen renderizza solo lo stato, raccolto con collectAsStateWithLifecycle. Non sono aggiunti controlli, loading, retry o Effect artificiali alla schermata informativa; i job/client asincroni arriveranno con le feature data/UI. Una rotazione conserva il ViewModel nel ViewModelStoreOwner.
+`HomeIntent.Initialize` carica GetAppInfo una sola volta. Il ViewModel riceve il caso d'uso tramite costruttore e pubblica StateFlow read-only; HomeMessage.InfoLoaded passa per un reducer puro che produce HomeUiState immutabile. HomeScreen renderizza solo lo stato, raccolto con collectAsStateWithLifecycle. La schermata informativa conserva la sentinella storica, etichettata come tale, e aggiunge solo la navigazione alla ricerca. Loading e job di ricerca appartengono al ClimateViewModel separato; nessun Effect artificiale viene introdotto. Una rotazione conserva il ViewModel nel ViewModelStoreOwner.
 
 ```sh
 # Richiede dispositivi API 26 e 36 entrambi avviati e SDK esistente in ANDROID_HOME.

@@ -19,10 +19,15 @@ class QueryValidationTest {
         var calls = 0
         var window: WeatherWindow? = null
         var location: Location? = null
-        override suspend fun load(location: Location, window: WeatherWindow) {
+        override suspend fun load(location: Location, window: WeatherWindow): WeatherLoadResult {
             calls++
             this.location = location
             this.window = window
+            return WeatherLoadResult.Success(emptyList(), DataProvenance(
+                WeatherSource.OPEN_METEO, WeatherDataset.ERA5, DatasetNature.REANALYSIS,
+                GeoCoordinates(location.latitude, location.longitude), GeoCoordinates(location.latitude, location.longitude),
+                requireNotNull(location.timeZoneId), Instant.parse("2025-09-01T00:00:00Z"),
+            ))
         }
     }
 

@@ -36,11 +36,18 @@ data class SeriesDescriptor internal constructor(
     val startYear: Int get() = nominalStart.year
     val endYear: Int get() = nominalEnd.year
 
-    /** Inclusive, real dates only; an impossible February 29 endpoint is not replaced. */
-    fun dates(): Sequence<LocalDate> = sequence {
+    /** Real inclusive bounds without enumerating the dates (null for a lone impossible leap day). */
+    fun actualBoundsOrNull(): ClosedRange<LocalDate>? {
         val first = nominalStart.actualDateOrNull() ?: LocalDate(startYear, 3, 1)
         val last = nominalEnd.actualDateOrNull() ?: LocalDate(endYear, 2, 28)
-        if (first > last) return@sequence
+        return if (first <= last) first..last else null
+    }
+
+    /** Inclusive, real dates only; an impossible February 29 endpoint is not replaced. */
+    fun dates(): Sequence<LocalDate> = sequence {
+        val bounds = actualBoundsOrNull() ?: return@sequence
+        val first = bounds.start
+        val last = bounds.endInclusive
         var date = first
         while (true) {
             yield(date)

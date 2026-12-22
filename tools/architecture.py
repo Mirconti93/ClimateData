@@ -51,7 +51,9 @@ def violations(root: Path) -> list[str]:
         if ".data." in namespace or namespace.endswith(".data") or "data" in path.parts:
             for declaration in DECLARATION.finditer(code):
                 before = code[:declaration.start()]
-                if before.count("{") == before.count("}"):
+                # Constructor/function parameters and annotation arguments are
+                # not top-level declarations, even before the first class body.
+                if all(before.count(left) == before.count(right) for left, right in (("{", "}"), ("(", ")"), ("[", "]"))):
                     if not set(declaration.group(1).split()) & {"internal", "private"}:
                         errors.append(f"{relative}: top-level data declaration must be internal/private")
     for app in ("androidApp", "webApp", "iosApp"):

@@ -26,14 +26,16 @@ kotlin {
     }
     // Explicit partial verification profile; production/default builds retain Apple targets.
     val verificationTargets = providers.gradleProperty("verificationTargets").orElse("all").get()
-    require(verificationTargets in setOf("all", "android-web")) { "Unknown verificationTargets: $verificationTargets" }
+    require(verificationTargets in setOf("all", "android-web", "android")) { "Unknown verificationTargets: $verificationTargets" }
     if (verificationTargets == "all") {
         iosArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
         iosSimulatorArm64 { binaries.framework { baseName = "ClimateShared"; isStatic = true } }
     }
-    js {
-        browser { testTask { useKarma { useChromeHeadless() } } }
-        compilerOptions { target.set("es2015") }
+    if (verificationTargets != "android") {
+        js {
+            browser { testTask { useKarma { useChromeHeadless() } } }
+            compilerOptions { target.set("es2015") }
+        }
     }
     jvmToolchain(17)
     sourceSets {
@@ -45,10 +47,14 @@ kotlin {
             implementation(libs.ktor.content.negotiation)
             implementation(libs.ktor.json)
         }
-        commonTest.dependencies { implementation(kotlin("test")); implementation(libs.ktor.mock) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.ktor.mock)
+            implementation(libs.coroutines.test)
+        }
         androidMain.dependencies { implementation(libs.ktor.okhttp) }
         findByName("iosMain")?.dependencies { implementation(libs.ktor.darwin) }
-        jsMain.dependencies {
+        findByName("jsMain")?.dependencies {
             implementation(libs.ktor.js)
             // Required by kotlinx-datetime 0.7.1 for IANA time zones in Kotlin/JS.
             implementation(npm("@js-joda/timezone", "2.3.0"))

@@ -16,6 +16,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "com.climatedata.android.bootstrap.AndroidBootstrapInstrumentation"
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -34,6 +35,7 @@ tasks.register("verifyAndroidKoin") {
 }
 dependencies {
     implementation("com.climatedata:shared:0.1.0")
+    implementation(libs.datetime)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
@@ -44,4 +46,6 @@ dependencies {
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.koin.test.junit4)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.ktor.mock)
+    androidTestImplementation(libs.ktor.mock)
 }

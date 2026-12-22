@@ -1,16 +1,8 @@
-name: Android and web migration proof
+name: Historical Android and web migration proof
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "shared/**"
-      - "androidApp/**"
-      - "webApp/**"
-      - "gradle/**"
-      - "gradlew*"
-      - "tools/**"
-      - ".github/workflows/android-web.yml"
+  # Historical, opt-in scope. Not a prerequisite for the Android-only release.
 
 permissions:
   contents: read

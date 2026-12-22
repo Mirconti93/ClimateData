@@ -1,24 +1,33 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-10T16:48:09Z
-last_modified: 2026-12-10T16:48:09Z
-approved_fingerprint: sha256:00d1ee2978fea940f8c2d73a60432b44ea583e95370794e6a75185de2c10473b
+approved_at: 2026-12-22T11:47:46Z
+last_modified: 2026-12-22T11:47:46Z
+approved_fingerprint: sha256:b7ccf2ba1980897264b8ba5af630838850f955747707cb4ad0b7f63a4a8d1952
 ---
 
 # Requirements Document
 
 ## Introduction
 
-ClimateData è un'applicazione Kotlin Multiplatform per Android, iOS e web. Consente di selezionare una località, consultare temperatura e condizioni meteorologiche in un intervallo temporale e confrontare lo stesso periodo negli ultimi N anni specificati dall'utente, usando le API pubbliche Open-Meteo.
+ClimateData è un'applicazione Kotlin Multiplatform con **Android come unico target della release corrente**. iOS e web restano nella roadmap, ma i relativi sviluppi, integrazioni e prove sono congelati e rinviati a task futuri esplicitamente approvati. Consente di selezionare una località, consultare temperatura e condizioni meteorologiche in un intervallo temporale e confrontare lo stesso periodo negli ultimi N anni specificati dall'utente, usando le API pubbliche Open-Meteo.
 
 Esempio guida: consultare temperatura e condizioni meteorologiche a Legnano tra il 1 e il 30 agosto, con storico degli ultimi 20 anni.
 
 La granularità giornaliera è stata scelta esplicitamente dall'utente: temperatura minima, media e massima per giorno e condizioni meteorologiche giornaliere. L'utente sceglie un intervallo con anno di riferimento esplicito e N anni precedenti: il risultato comprende N+1 serie, inclusa quella di riferimento. Esempio: 1–30 agosto 2025 con N=20 produce la serie 2025 e le 20 serie dal 2005 al 2024.
 
-Questa bozza è proposta per revisione. Le singole decisioni confermate non costituiscono approvazione dell'intero documento.
+Questa revisione è proposta per approvazione del perimetro Android-first. Non autorizza implementazione né certifica piattaforme o prove non eseguite.
 
-<!-- assumed: Kotlin Multiplatform con un modulo comune domain/data e tre presentation specifiche (source: .walden/constitution.md e conferma esplicita dell'utente) -->
+### Perimetro della release corrente e roadmap
+
+- Obbligatori ora: entry point Android, domain/data in `shared`, presentation Android con Compose/MVI/Koin, integrazione Open-Meteo, test e accessibilità Android.
+- iOS e web: nessun nuovo sviluppo, migrazione, bridge, build, test browser/Native, VoiceOver o verifica Safari richiesto per completare Android. I relativi gate non sono prerequisiti della release Android; questo è un cambio esplicito di scope, non uno skip convertito in PASS.
+- Conservare sorgenti, configurazioni, fixture comuni ed evidenze storiche iOS/web senza dichiararli compatibili con le modifiche future a `shared`. Non eliminare i target o riscrivere prove già completate per farle apparire Android-only.
+- La logica comune resta portabile e indipendente da Android/presentation; le nuove funzionalità comuni sono provate sul runtime Android-host/JVM e integrate su Android. Non è promessa parità eseguibile JS/Native nella release corrente.
+- Prima della riattivazione, task futuri dovranno recuperare toolchain, build, fixture comuni, bridge, UI, accessibilità e regressione inter-target. La matrice minima e le versioni iOS/web saranno rivalidate, non assunte ancora compatibili.
+- Il riferimento storico R8.AC1 è conservato nella sola roadmap differita, fuori dal catalogo dei criteri di accettazione attivi. I criteri funzionali della release si applicano ad Android e, ove pertinente, alla logica condivisa.
+
+<!-- assumed: KMP e separazione domain/data-presentation mantenuti, Android unico target attivo; iOS/web differiti senza cancellare il lavoro esistente (source: scelta esplicita dell'utente in questa revisione) -->
 
 ## Requirements
 
@@ -43,16 +52,16 @@ Questa bozza è proposta per revisione. Le singole decisioni confermate non cost
 
 ### R2 Confini architetturali e target
 
-**User Story:** Come manutentore, voglio condividere domain e data mantenendo presentation specifiche, per evolvere i tre target senza duplicare la logica di business.
+**User Story:** Come manutentore, voglio sviluppare Android con domain e data condivisi e presentation separata, per consentire future implementazioni iOS/web senza duplicare la logica di business.
 
 #### Acceptance Criteria
 
-1. `R2.AC1` The system SHALL provide application entry points for Android, iOS and web.
-   - Acceptance check: ciascun target può avviare la propria applicazione nella piattaforma supportata definita nel Design.
+1. `R2.AC1` The system SHALL provide an Android application entry point.
+   - Acceptance check: l'app Android si avvia sulle API 26 e 36 definite nel Design; avvio e build iOS/web non sono richiesti per questa release.
 2. `R2.AC2` The system SHALL contain its domain and data layers in one common Kotlin Multiplatform module.
    - Acceptance check: modelli di dominio, casi d'uso, contratti dei repository e implementazioni data risiedono nel modulo comune.
-3. `R2.AC3` The system SHALL isolate each platform's presentation in its respective Android, iOS or web module.
-   - Acceptance check: le schermate e lo stato di presentazione specifici non sono implementati nel modulo comune domain/data.
+3. `R2.AC3` The system SHALL isolate Android presentation in the Android application module.
+   - Acceptance check: schermate, stato MVI e wiring Koin Android risiedono in `androidApp`, non nel modulo comune domain/data; i moduli iOS/web esistenti restano separati e congelati.
 4. `R2.AC4` The system SHALL keep the domain layer independent of concrete data implementations and platform presentation code.
    - Acceptance check: le dipendenze del domain non includono implementazioni di rete, schermate o framework UI; data implementa contratti del domain.
 
@@ -158,25 +167,23 @@ Questa bozza è proposta per revisione. Le singole decisioni confermate non cost
 
 ### R8 Accessibilità dei flussi principali
 
-**User Story:** Come utente che usa tastiera o tecnologie assistive, voglio poter configurare e leggere il confronto senza dipendere da gesti, colori o grafici.
+**User Story:** Come utente Android che usa tecnologie assistive, voglio poter configurare e leggere il confronto senza dipendere da gesti, colori o grafici.
 
 #### Acceptance Criteria
 
-1. `R8.AC1` WHEN the user navigates the web application using the keyboard, the system SHALL expose all search and comparison controls in a logical focus order.
-   - Acceptance check: è possibile selezionare una località, inserire date e N, inviare la ricerca e consultare i risultati senza mouse, con focus visibile.
-2. `R8.AC2` The system SHALL expose accessible names and values for inputs and daily weather results on every target.
-   - Acceptance check: TalkBack, VoiceOver e uno screen reader web identificano date, anno, tipo di temperatura, unità e condizione testuale.
-3. `R8.AC3` WHEN a query's loading or error status changes, the system SHALL expose the new status to assistive technologies.
+1. `R8.AC2` The system SHALL expose accessible names and values for Android inputs and daily weather results.
+   - Acceptance check: TalkBack identifica date, anno, tipo di temperatura, unità e condizione testuale; VoiceOver e screen reader web sono rinviati.
+2. `R8.AC3` WHEN a query's loading or error status changes, the system SHALL expose the new status to assistive technologies.
    - Acceptance check: l'esito è rilevabile senza dover individuare visivamente il cambiamento.
-4. `R8.AC4` The system SHALL distinguish reference, historical and unavailable data without relying exclusively on color.
+3. `R8.AC4` The system SHALL distinguish reference, historical and unavailable data without relying exclusively on color.
    - Acceptance check: le etichette consentono di interpretare i risultati anche senza percepire i colori.
 
 ## Non-Functional Requirements
 
-- `NFR1` Portabilità e separazione architetturale: i tre target condividono la stessa semantica di dominio senza dipendenze del domain da presentation o implementazioni data; verificabile con `R2.AC1`–`R2.AC4` e casi di calendario di `R5` eseguiti sulla logica comune.
+- `NFR1` Portabilità strutturale e separazione architetturale: domain/data restano in KMP, senza dipendenze del domain da Android, presentation o implementazioni data; verificabile con `R2.AC1`–`R2.AC4`, controlli degli import e casi `R5` sulla logica comune eseguiti su Android-host/JVM. Compatibilità eseguibile JS/Native differita.
 - `NFR2` Integrità e riproducibilità: unità, calendario, dati assenti e provenienza non devono essere ambigui; verificabile con `R3.AC3`–`R3.AC6`, `R5.AC1`–`R5.AC5` e `R6.AC5`.
 - `NFR3` Resilienza: errori o ritardi del provider non devono far apparire completo un confronto incompleto né contaminare una ricerca successiva; verificabile con `R7.AC1`–`R7.AC8`.
-- `NFR4` Accessibilità: configurazione e lettura dei risultati devono essere utilizzabili tramite tastiera sul web e tecnologie assistive sui tre target; verificabile con `R8.AC1`–`R8.AC4`.
+- `NFR4` Accessibilità Android: configurazione e lettura dei risultati devono essere utilizzabili con TalkBack, testo ingrandito ed etichette non basate sul solo colore; verificabile con `R8.AC2`–`R8.AC4`. Tastiera web (riferimento storico R8.AC1 nella roadmap), screen reader web e VoiceOver sono differiti.
 
 Non sono introdotti SLA numerici di risposta dipendenti dal provider. Piattaforme/versioni minime e prove di compatibilità concrete saranno definite nel Design.
 
@@ -184,12 +191,14 @@ Non sono introdotti SLA numerici di risposta dipendenti dal provider. Piattaform
 
 - `C1` Kotlin Multiplatform e separazione Clean Architecture secondo `.walden/constitution.md`.
 - `C2` Open-Meteo come sorgente geografica e meteorologica; endpoint, variabili giornaliere, copertura, limiti, condizioni d'uso, eventuali vincoli commerciali e attribuzioni da verificare sulle fonti ufficiali nella fase Design prima di definire l'integrazione. Errori e indisponibilità sono coperti da `R1`, `R3` e `R7`.
-- `C3` Framework UI, target web specifico e versioni dei toolchain non ancora selezionati. Il Design deve dimostrare la compatibilità dei tre target prima dell'approvazione; le versioni minime diventano parte del contratto di verifica di `R2.AC1`.
+- `C3` La release corrente mantiene la baseline Android già scelta: Compose, MVI, Koin confinato ad androidApp e API 26/36; versioni dettagliate nel Design. La compatibilità Android e i test della logica condivisa su Android-host/JVM sono obbligatori. Toolchain Apple, browser e prove JS/Native non bloccano Android; prima della riattivazione occorre rivalidarne compatibilità e versioni con una nuova revisione approvata.
 - `C4` Disponibilità di rete richiesta per nuove interrogazioni; nessuna garanzia offline nella prima versione. L'indisponibilità di rete segue `R1.AC5` e `R7.AC2`.
 - `C5` Nessun endpoint o dataset è già stato verificato durante la stesura dei requisiti. Se la verifica nel Design rivela incompatibilità con variabili o semantica richieste, occorre riaprire i requisiti anziché sostituirle silenziosamente.
 
 ## Out Of Scope
 
+- Nuovi sviluppi, migrazioni e certificazione iOS/web nella release Android corrente, compresi engine e bridge specifici, presentation, build/distribuzione, test browser/Native e prove assistive non Android. Il codice esistente resta preservato.
+- Parità funzionale o compatibilità runtime iOS/web con le nuove modifiche condivise: sarà verificata nei task futuri, senza bloccare il completamento Android.
 - Implementazione del codice durante la fase di inizializzazione delle specifiche.
 - Scelta definitiva di framework UI e librerie prima della fase Design.
 - Dati meteorologici orari, esclusi dalla prima versione per scelta esplicita dell'utente.
@@ -202,8 +211,17 @@ Non sono introdotti SLA numerici di risposta dipendenti dal provider. Piattaform
 
 <!-- assumed: prima versione focalizzata su selezione manuale di una località e confronto giornaliero; funzionalità accessorie non richieste restano escluse -->
 
+## Roadmap differita — fuori dal catalogo di accettazione attivo
+
+### Accessibilità web — riferimento storico R8.AC1
+
+Alla futura riattivazione web, prevedere un ordine logico di focus per tutti i controlli di ricerca e confronto. La verifica dovrà coprire selezione della località, date, N, invio e consultazione senza mouse, con focus visibile.
+
+Questo riferimento conserva l'intento del precedente criterio opzionale, ma non è un criterio attivo della release Android, non richiede una prova Android sostitutiva e non dichiara completato il lavoro web. L'ID resta riservato: la riattivazione richiede requisiti, design e task nuovamente approvati, con prove browser e assistive effettive.
+
 ## Decisioni confermate
 
+- **Android-first:** solo Android nello scope corrente; iOS e web congelati per task futuri non bloccanti. KMP, Clean Architecture e separazione delle presentation sono mantenuti. Questa scelta sostituisce il precedente obbligo di completare tutti i gate inter-target prima di proseguire con data e UI Android.
 - Granularità **giornaliera**: temperature minima, media e massima e condizioni meteorologiche giornaliere. Fonte: scelta esplicita dell'utente, opzione A. Le variabili e la loro disponibilità saranno verificate sulla documentazione ufficiale Open-Meteo nella fase Design.
 - **Anno di riferimento esplicito + N anni precedenti**, per N+1 serie complessive. Fonte: scelta esplicita dell'utente, opzione B. Nessuno scorrimento automatico verso gli anni più recenti.
 

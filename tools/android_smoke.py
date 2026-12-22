@@ -37,7 +37,9 @@ def assert_sentinel(output: str) -> None:
         raise VerificationError(f"Shared sentinel not rendered by {PACKAGE}: {texts}")
 
 
-def smoke(serials: list[str]) -> None:
+def smoke(serials: list[str], *, verification_targets: str = "android-web") -> None:
+    if verification_targets not in {"android-web", "android"}:
+        raise VerificationError("Unsupported Android smoke profile")
     if not serials:
         raise VerificationError("At least one device is required")
     env = verification_environment()
@@ -61,10 +63,16 @@ def smoke(serials: list[str]) -> None:
 
     with tempfile.TemporaryDirectory(prefix="climate-android-ui-") as temporary:
         output = Path(temporary).resolve()
+        profile_args = []
+        if verification_targets == "android":
+            from android_profile import PROFILE_ASSERTIONS
+            init = output / "profile.gradle"
+            init.write_text(PROFILE_ASSERTIONS)
+            profile_args = ["-I", str(init), "verifyAndroidProfile", ":shared:verifyAndroidProfile"]
         subprocess.run([
             str(ROOT / "gradlew"), "--project-cache-dir", str(output / "cache"),
-            f"-PverificationOutputRoot={output / 'build'}", "-PverificationTargets=android-web",
-            "--console=plain", "--rerun-tasks", "verifyToolchain", "assembleDebug",
+            f"-PverificationOutputRoot={output / 'build'}", f"-PverificationTargets={verification_targets}",
+            "--no-configuration-cache", "--console=plain", "--rerun-tasks", *profile_args, "verifyToolchain", "assembleDebug",
         ], cwd=ROOT / "androidApp", env=env, check=True, timeout=1200)
         apks = list((output / "build/androidApp/outputs/apk/debug").glob("*.apk"))
         require_artifact(apks, "Android debug APK")
@@ -92,7 +100,10 @@ def smoke(serials: list[str]) -> None:
                 print(f"PASS Android UI API {api} ({serial}): launched app and rendered shared sentinel", flush=True)
             finally:
                 device(serial, "shell", "am", "force-stop", PACKAGE)
-    print("PARTIAL ONLY: this Android-only command does not certify task 1.2; browsers/Apple are outside its scope")
+    if verification_targets == "android-web":
+        print("PARTIAL ONLY: this Android-only command does not certify task 1.2; browsers/Apple are outside its scope")
+    else:
+        print("SCOPE Android UI API 26/36 only; no web/Apple/Native certification")
 
 
 if __name__ == "__main__":

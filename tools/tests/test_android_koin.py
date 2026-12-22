@@ -66,4 +66,6 @@ class AndroidKoinProofTests(unittest.TestCase):
         manifest = (ROOT / 'androidApp/src/main/AndroidManifest.xml').read_text()
         self.assertIn('android:name=".ClimateApplication"', manifest)
         module = (ROOT / 'androidApp/src/main/kotlin/com/climatedata/android/di/AndroidModule.kt').read_text()
-        self.assertIn('fun androidModule() = module', module)
+        self.assertIn('fun androidModule(graphFactory: () -> AppGraph', module)
+        self.assertIn('single { graphFactory() } onClose { it?.close() }', module)
+        self.assertIn('AndroidAppGraph.create()', module)

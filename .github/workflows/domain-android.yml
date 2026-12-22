@@ -1,0 +1,30 @@
+name: Android host shared domain and data proofs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  domain-android:
+    # Operator-prepared host: Python 3.11+, JDK 17, Android SDK/Build Tools 36.
+    # No emulators, browser, Node, Xcode or Kotlin/Native required.
+    runs-on: self-hosted
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate query inputs and location clock
+        run: python3 -B tools/verify.py domain-validation-android
+      - name: Verify N plus one calendar and lazy pagination
+        run: python3 -B tools/verify.py domain-calendar-android
+      - name: Verify weather semantics and provenance
+        run: python3 -B tools/verify.py domain-weather-android
+      - name: Verify geocoding contracts with MockEngine
+        run: python3 -B tools/verify.py data-geocoding-android
+      - name: Verify ERA5 archive contracts with MockEngine
+        run: python3 -B tools/verify.py data-archive-android
+      - name: Verify retrieval policy with virtual time
+        run: python3 -B tools/verify.py data-policy-android
+      - name: Verify progressive comparison and selective retry
+        run: python3 -B tools/verify.py comparison-execution-android

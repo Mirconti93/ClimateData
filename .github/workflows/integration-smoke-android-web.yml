@@ -1,0 +1,19 @@
+name: Android and web entry point smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-smoke:
+    # Operator-prepared host: JDK 17, SDK, Node/Python, API 26/36 and Playwright browsers.
+    runs-on: self-hosted
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify architecture
+        run: python3 -B tools/verify.py architecture
+      - name: Verify both Android APIs and all three browser engines
+        run: python3 -B tools/verify.py integration-smoke-android-web

@@ -1,0 +1,20 @@
+name: Android standalone build and integration proof
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    # Operator-prepared host: Python 3.11+, JDK 17, SDK 36/Build Tools 36.0.0,
+    # ANDROID_HOME and booted API 26/36 devices. No runtime installations.
+    runs-on: self-hosted
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify standalone and composite Android builds
+        run: python3 -B tools/verify.py toolchain-android
+      - name: Verify Koin MVI and real Android UI on API 26 and 36
+        run: python3 -B tools/verify.py integration-smoke-android

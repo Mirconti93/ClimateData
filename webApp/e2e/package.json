@@ -1,0 +1,12 @@
+{
+  "name": "climatedata-web-smoke",
+  "version": "0.1.0",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "install:browsers": "playwright install chromium firefox webkit"
+  }
+}
