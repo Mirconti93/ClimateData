@@ -10,7 +10,8 @@ data class UnavailableWeatherWindow(val window: WeatherWindow, val status: CellS
 
 sealed interface WeatherLoadResult {
     data class Success(val days: List<DailyWeather>, val provenance: DataProvenance,
-        val unavailable: List<UnavailableWeatherWindow> = emptyList()) : WeatherLoadResult
+        val unavailable: List<UnavailableWeatherWindow> = emptyList(),
+        val metricDescriptors: List<DailyMetricDescriptor> = emptyList()) : WeatherLoadResult
     data class Failure(val error: RetrievalError, val availableThrough: LocalDate? = null,
         val unavailable: List<UnavailableWeatherWindow> = emptyList()) : WeatherLoadResult
     /** No provider/grid metadata is fabricated for an entirely unavailable window. */

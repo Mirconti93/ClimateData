@@ -21,7 +21,14 @@ def check_targeted_reports(paths: list[Path], test_class: str) -> int:
 
 # Minimum original fixture counts; additions are allowed, missing cases are not.
 ANDROID_FIXTURES = {
-    "android.presentation.AndroidComparisonFlowTest": (9, {"submitPublishesProgressAndKeepsResultsBoundToOriginalQuery", "partialRetryUsesOriginalQueryAndOnlyFailedWindows", "newSubmitAndReducerRejectOldCompletionsIncludingCancelledRequests"}),
+    "android.presentation.AndroidCompactResultsTest": (6, {"pageBoundariesCoverEveryElementOnce", "invalidPageOffsetsAreRejected", "compactRowsShowOnlyDateAndBareValue", "referenceIndicatorAndLocalizedNumberRemainSeparate", "crossYearUsesActualDayNotSeriesStartingYear", "missingLeapDayRemainsExplicitlyNominal"}),
+    "android.presentation.AndroidMetricStateTest": (8, {"defaultsIncludeRequiredMetricsEvenBeforeOrWithoutData", "discoversMetricsFromEveryYearIncludingNullAndLateValues", "selectingMetricDoesNotCallRepositoriesOrChangeQueryPositionOrPage", "rejectsIdsOutsideCurrentCatalogWithoutChangingState", "validNewQueryResetsCatalogAndSelectionButInvalidSubmitDoesNot", "navigationAndRetryKeepSelectionCatalogAndSubmittedParameters", "obsoleteCompletionsCannotContaminateNewQueryCatalog", "unionIsStableDeduplicatedAndIndependentOfInputLists"}),
+    "android.presentation.HomeMviTest": (3, {"reducerIsPureAndDoesNotChangePreviousState", "initialIntentLoadsOnceWithoutKoinAndRepeatedIntentIsIdempotent", "stateIsReadOnlyAndEmitsInitializedValueToACollector"}),
+    "android.presentation.QueryDateRangeTest": (6, {"calendarDaysUseUtcRegardlessOfDeviceZone", "calendarCoversEntireDomainYearRange", "singleDayRangeAndUnsentResultsRemainIndependent", "invalidCalendarInputsAreNotNormalized", "selectingRangePreservesAllNonDateDraftFields", "rangeSelectionUpdatesBothDatesAndClearsOnlyDateErrors"}),
+    "DailyMetricArchiveTest": (5, {"parsedAdditionalValuesReachSnapshotDayThroughRealRepository", "preservesAdditionalNumbersUnitsAndMetadataExclusion", "preservesTextCodesTimeAndUnknownFormatsWithoutInventedValues", "nullOnlyAndEmptyDateSeriesKeepTheirDescriptors", "rejectsMalformedAdditionalLengthsUnitsAndNonFiniteValues"}),
+    "DailyMetricSnapshotTest": (5, {"delayedAdditionalMetricSurvivesAllDayAndYearProjections", "conflictingUnitsOrKindsFailOnlyTheConflictingWindow", "missingDescriptorTypeCanBeRefinedWithoutLosingNullSeries", "retryPreservesCatalogPartialValuesAndOriginalSnapshots", "freezesDescriptorListsAndKeepsCatalogWithNoDays"}),
+    "DailyMetricModelTest": (7, {"additionalMetricIsNotLimitedToKnownCatalog", "knownAccessorsAndCopyUseOneCanonicalValue", "missingZeroUnknownAndUninterpretableAreIndependent", "supportsTextCodeAndLocalDateTimeWithoutZoneInference", "rejectsDuplicateAndShadowedMetricIds", "rejectsInvalidDescriptorsTypesAndNonFiniteNumbers", "collectionsOwnDefensiveCopiesAndHaveValueEquality"}),
+    "android.presentation.AndroidComparisonFlowTest": (11, {"submitPublishesProgressAndKeepsResultsBoundToOriginalQuery", "partialRetryUsesOriginalQueryAndOnlyFailedWindows", "newSubmitAndReducerRejectOldCompletionsIncludingCancelledRequests", "additionalMetricsRenderTypedValuesUnitsAndExplicitMissingStates", "selectedMetricRowsNeverContainOtherMeasurements"}),
     "android.presentation.AndroidQueryFlowTest": (10, {"homonymsRequireExplicitSelectionAndKeepContextAndCoordinates", "allInvalidQueryInputsUseSharedValidationWithFieldMessages", "nonCooperativeOldSearchCannotReplaceNewResults"}),
     "BootstrapTest": (6, {"resolvesPublicUseCasesAndKeepsLocalSentinel", "closeIsIdempotentAndRejectsFutureNetworkCalls", "cancellingOneConsumerDoesNotCloseClientOrInterruptAnother"}),
     "android.bootstrap.AndroidBootstrapTest": (2, {"koinResolvesSharedCasesAndClosesGraphExactlyAtContainerBoundary", "clearingViewModelCancelsOnlyItsConsumerAndPreservesApplicationClient"}),
@@ -78,6 +85,24 @@ def targeted_android(test_class: str, label: str) -> None:
         check_profile_output(result.stdout, ("shared",))
         count = check_android_reports(list(reports.glob("*.xml")), test_class, reports, started_ns)
         print(f"Android-host/JVM: {count} executed {test_class} tests; JS/Native and UI not certified", flush=True)
+
+
+def data_metrics_android() -> None:
+    tests = unittest.TestLoader().discover(str(ROOT / "tools/tests"), pattern="test_domain_metrics.py")
+    if tests.countTestCases() == 0:
+        raise VerificationError("Missing metric runner tests")
+    run_tests(tests)
+    for test_class, label in (("DailyMetricArchiveTest", "data-metrics"), ("DailyMetricSnapshotTest", "snapshot-metrics"), ("ArchiveContractTest", "archive-regression"), ("ComparisonExecutionTest", "comparison-regression")):
+        targeted_android(test_class, label)
+
+
+def metrics_android() -> None:
+    tests = unittest.TestLoader().discover(str(ROOT / "tools/tests"), pattern="test_domain_metrics.py")
+    if tests.countTestCases() == 0:
+        raise VerificationError("Missing metric runner tests")
+    run_tests(tests)
+    targeted_android("DailyMetricModelTest", "metrics")
+    targeted_android("WeatherSemanticsTest", "metrics-regression")
 
 
 def comparison_android() -> None:

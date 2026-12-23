@@ -93,14 +93,45 @@ class AndroidQueryFlowTest(private val instrumentation: Instrumentation) {
         await { main { model.state.value.draft.location != null } }
     }
     private fun fill(start: String = "2025-08-01", end: String = "2025-08-30", years: String = "20") {
-        edit("query_start", start); edit("query_end", end); edit("query_years", years)
+        // Validation fixtures may deliberately contain impossible dates, which the calendar cannot select.
+        main { model.onIntent(ClimateIntent.SelectDateRange(start, end)) }
+        edit("query_years", years)
     }
-    private fun fieldError(tag: String, expected: String) { find(tag); await { allNodes().any { it.text?.contains(expected) == true } } }
+    private fun fieldError(tag: String, expected: String) { find("${tag}_error"); await { allNodes().any { it.text?.contains(expected) == true } } }
+
+    private fun calendarSelectionAndCancellation() {
+        click("query_date_range")
+        fun day(number: String) {
+            val locale = instrumentation.targetContext.resources.configuration.locales[0]
+            val formatter = java.text.SimpleDateFormat(
+                android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMMEEEEd"), locale)
+            formatter.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val date = formatter.format(java.util.Date(requireNotNull(calendarMillis("2025-08-${number.padStart(2, '0')}"))))
+            // Material exposes the full localized date, possibly prefixed with range status.
+            // Match month/year as well: the next visible month may contain the same day number.
+            fun matches(node: AccessibilityNodeInfo) = node.isClickable && node.isVisibleToUser &&
+                (node.text?.toString()?.endsWith(date) == true || node.contentDescription?.toString()?.endsWith(date) == true)
+            await { allNodes().any(::matches) }
+            check(allNodes().first(::matches).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            ui.settle()
+        }
+        day("10"); day("15")
+        // Calendar edits stay local until the whole range is confirmed.
+        check(main { model.state.value.draft.startDate } == "2025-08-01")
+        click("query_date_range_confirm")
+        check(main { model.state.value.draft.startDate } == "2025-08-10")
+        check(main { model.state.value.draft.endDate } == "2025-08-15")
+        click("query_date_range"); day("20"); click("query_date_range_cancel")
+        check(main { model.state.value.draft.startDate } == "2025-08-10")
+        check(main { model.state.value.draft.endDate } == "2025-08-15")
+    }
 
     fun searchSelectionAndValidation() = withScreen {
         edit("query_search", "Legnano"); click("query_search_submit")
         text("query_location_0", "Lombardia"); text("query_location_1", "Australia")
         click("query_location_1"); text("query_selected", "Selezionata: Legnano · Australia")
+        fill(years = "2")
+        calendarSelectionAndCancellation()
         fill(years = "2"); click("query_submit")
         text("query_validated", "2025-08-01")
         check(main { model.state.value.submittedQuery?.location } == second)

@@ -53,7 +53,18 @@ class GetWeatherComparison(private val repository: WeatherRepository) {
                         val result = freeze(repository.load(next.second.location, next.second.window))
                         gate.withLock {
                             currentCoroutineContext().ensureActive()
-                            state[next.first] = state[next.first].copy(result = result, loading = false)
+                            val accepted = if (result is WeatherLoadResult.Success) {
+                                try {
+                                    // Validate metadata against successful windows before publishing it.
+                                    previous.copy(windows = state.mapIndexed { index, window ->
+                                        if (index == next.first) window.copy(result = result) else window
+                                    }).metricDescriptors
+                                    result
+                                } catch (_: IllegalArgumentException) {
+                                    WeatherLoadResult.Failure(RetrievalError.MALFORMED_RESPONSE)
+                                }
+                            } else result
+                            state[next.first] = state[next.first].copy(result = accepted, loading = false)
                             snapshot = previous.copy(windows = state.toList(), isLoading = true)
                             onUpdate(snapshot)
                         }
@@ -68,7 +79,7 @@ class GetWeatherComparison(private val repository: WeatherRepository) {
     }
 
     private fun freeze(result: WeatherLoadResult): WeatherLoadResult = when (result) {
-        is WeatherLoadResult.Success -> result.copy(days = result.days.toList(), unavailable = result.unavailable.toList())
+        is WeatherLoadResult.Success -> result.copy(days = result.days.toList(), unavailable = result.unavailable.toList(), metricDescriptors = result.metricDescriptors.toList())
         is WeatherLoadResult.Failure -> result.copy(unavailable = result.unavailable.toList())
         is WeatherLoadResult.Unavailable -> result.copy(windows = result.windows.toList())
     }

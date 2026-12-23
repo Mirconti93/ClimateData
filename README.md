@@ -4,11 +4,11 @@ Applicazione Kotlin Multiplatform per il confronto meteorologico giornaliero di 
 
 ## Stato
 
-**Work in progress — task 5.2, non completato:** il codice corrente collega `Confronta`/retry agli snapshot shared e renderizza giorni/anni paginati, misure, condizioni, indisponibilità e attribuzioni. Sono passati 9 test host del confronto e i 5 flussi strumentati su API 26; in diagnostica API 36 sono passati valori/attribuzioni con testo ingrandito, retry e rotazione, ma la suite completa API 26/36 `python3 -B tools/verify.py android-comparison` resta bloccata dal timeout di 600 secondi su API 36. Non è un PASS multipiattaforma né un completamento Walden. Il prossimo intervento deve isolare/profilare i casi lenti e rieseguire la matrice completa e le regressioni query/bootstrap. Le descrizioni 5.1 sotto rappresentano l'ultimo step completato: il pulsante nel codice WIP è ora `Confronta`, non più la sola verifica dei parametri. Nessuna API live usata nelle prove.
+**Confronto Android — task 5.2:** ricerca direttamente in home, calendario nativo unico di intervallo e risultati con lista per anno e una sola metrica alla volta. I tab sono generati dal catalogo di tutte le variabili giornaliere ricevute; default temperatura media. `Confronta` e retry usano gli snapshot shared, con giorno/anni paginati, stati espliciti e attribuzioni. `python3 -B tools/verify.py android-comparison` passa con 11 test host e 5 flussi UI su ciascuna API 26/36, inclusi testo ingrandito, metriche aggiuntive e selezione accessibile. Nessuna API live usata nelle prove. Accettazione finale e verifica umana TalkBack restano nei task 13.1–13.2: questo non è una certificazione di release o multipiattaforma.
 
-Struttura a quattro moduli completata con entry point Android, Web e SwiftUI e una schermata informativa locale. La vertical slice `AppInfoRepository → GetAppInfo → UI` verifica il collegamento tra layer senza dati meteo fittizi, chiamate esterne, database o autenticazione. Geocoding e archivio ERA5 condivisi hanno contratti e test MockEngine; la policy di recupero è provata con mock; l'orchestrazione del confronto è provata con repository fake; bootstrap e ownership Android sono collegati e provati; la UI di ricerca e validazione query è disponibile; rendering del confronto e retry visibile restano da implementare.
+Struttura a quattro moduli completata con entry point Android, Web e SwiftUI e una schermata informativa locale. La vertical slice `AppInfoRepository → GetAppInfo → UI` verifica il collegamento tra layer senza dati meteo fittizi, chiamate esterne, database o autenticazione. Geocoding e archivio ERA5 condivisi hanno contratti e test MockEngine; la policy di recupero è provata con mock; l'orchestrazione del confronto è provata con repository fake; bootstrap e ownership Android sono collegati e provati; la UI di ricerca e validazione query è disponibile; rendering del confronto e retry visibile sono implementati e provati su Android.
 
-**Release corrente: solo Android.** iOS e web sono congelati e differiti: sorgenti, configurazioni e fixture KMP sono preservati, senza promessa di compatibilità runtime con i prossimi sviluppi comuni. Le prove Android/web completate restano storia verificabile, non gate della release Android; iOS non è certificato. La ricerca UI è disponibile; il confronto resta da completare nel task 5.2.
+**Release corrente: solo Android.** iOS e web sono congelati e differiti: sorgenti, configurazioni e fixture KMP sono preservati, senza promessa di compatibilità runtime con i prossimi sviluppi comuni. Le prove Android/web completate restano storia verificabile, non gate della release Android; iOS non è certificato. Ricerca e confronto UI sono disponibili su Android; resta la chiusura dell'accettazione e dell'accessibilità previste dal piano.
 
 ```text
 shared/       domain e data comuni, senza presentation
@@ -148,17 +148,101 @@ CI manuale dedicata `bootstrap-android.yml` su host già predisposto con JDK 17/
 python3 -B tools/verify.py android-query
 ```
 
-Dalla schermata iniziale scegliere **Cerca una località**. La descrizione della vertical slice precedente resta esplicitamente marcata come storica per conservare le prove iniziali, non come limite della ricerca corrente. Nessun HTTP viene avviato all'apertura.
+La schermata iniziale mostra direttamente il modulo di ricerca: nessun pulsante intermedio è necessario per accedervi. **Informazioni tecniche** apre la destinazione secondaria con la descrizione storica della vertical slice e la sentinella shared; **Torna alla ricerca** o Back ripristinano la home. Nessun HTTP viene avviato all'apertura.
 
-`ClimateViewModel` riceve `SearchLocations` e `ValidateComparisonQuery` tramite costruttore/Koin. Intent utente e messaggi interni sono distinti; reducer puro, UiState immutabile e StateFlow read-only osservato con `collectAsStateWithLifecycle`. Job di ricerca nel viewModelScope, cancellazione e requestId invalidato anche all'editing: completamenti obsoleti non possono sostituire i risultati attuali. Nessun repository, parsing calendario o service locator nella presentation.
+`ClimateViewModel` riceve `SearchLocations` e `ValidateComparisonQuery` tramite costruttore/Koin. Intent utente e messaggi interni sono distinti; reducer puro, UiState immutabile e StateFlow read-only osservato con `collectAsStateWithLifecycle`. Job di ricerca nel viewModelScope, cancellazione e requestId invalidato anche all'editing: completamenti obsoleti non possono sostituire i risultati attuali. Nessun repository, validatore di dominio o service locator nella presentation; l'adapter del calendario converte soltanto i giorni UTC del picker in date ISO.
 
-Il form espone ricerca e selezione esplicita fra tutti i risultati, etichette con regione/paese disponibili, date complete AAAA-MM-GG e N etichettato come anni precedenti escluso il riferimento. Stato loading, nessun risultato ed errore rete sono distinti; gli errori condivisi sono associati ai campi, compresi fusi assenti/non supportati. Safe drawing insets e scroll mantengono utilizzabili i controlli su API 26/36; tag semantici stabili non sostituiscono le etichette accessibili.
+Il form espone ricerca e selezione esplicita fra tutti i risultati, etichette con regione/paese disponibili, un unico calendario Android Material 3 `DateRangePicker` per inizio/fine e N etichettato come anni precedenti escluso il riferimento. Il calendario si apre a schermo intero: **Conferma** applica entrambe le date con un unico intent MVI, **Annulla** o Back non modificano il draft. La conferma è abilitata solo per un intervallo completo; il riepilogo usa date localizzate, mentre il dominio continua a ricevere date ISO senza conversioni nel fuso del dispositivo. iOS e Web restano invariati.
 
-**Limite intenzionale dello step:** il pulsante **Verifica parametri** valida e conserva la query inviata, separata dal draft, senza ancora caricare/renderizzare il confronto (5.2). Una conferma indica esplicitamente questa limitazione. Gli input invalidi non avviano HTTP meteo: il test host lo verifica anche con i casi d'uso shared reali e MockEngine. Datetime 0.7.1, già nella baseline, è dichiarato anche nel compile classpath Android per visualizzare le date validate; nessuna versione aggiornata, lock generati in implementazione e poi frozen.
+Verifica della modifica al calendario: build standalone Android `assembleDebug`, `assembleDebugAndroidTest` e 31 test host passati (inclusi 2 nuovi test per conversione UTC, bisestili/cambio ora e aggiornamento atomico del range). Le fixture di validazione/confronto strumentate ora impostano le date via intent; la suite query verifica selezione dei giorni, conferma e annullamento nel calendario. Nella prima verifica erano disponibili solo compilazione e test host. Dopo il ripristino degli emulatori, `android-query` ha superato i quattro flussi UI su entrambe le API 26/36, inclusi selezione dei giorni, conferma e annullamento. Il driver usa un'attesa di assestamento limitata e polling su condizioni osservabili, non `waitForIdleSync` senza limite; il calendario viene interrogato per data completa localizzata, non per il solo numero del giorno. Questo PASS mirato non completa i task 14.1–14.5 né sostituisce tutte le prove aggiuntive e assistive pianificate.
 
-Il gate esegue **10 AndroidQueryFlowTest host**, **3 test del runner** e **4 flussi UI per ciascuna API 26/36**: omonimi/selezione/parametri validi, messaggi blank/vuoto/rete, invalidi e fusi, risposta obsoleta. La UI è Compose reale in MainActivity, alimentata da un grafo Koin fake isolato e controllata tramite azioni accessibility di piattaforma, non sole chiamate agli Intent. Sono verificati inserimento testo, click, messaggi visibili e stato risultante. Nessun hook di test in production né override del Koin globale.
+Il form conserva le seguenti caratteristiche. Stato loading, nessun risultato ed errore rete sono distinti; gli errori condivisi sono associati ai campi, compresi fusi assenti/non supportati. Safe drawing insets e scroll mantengono utilizzabili i controlli su API 26/36; tag semantici stabili non sostituiscono le etichette accessibili.
+
+**Nota storica 5.1:** il precedente pulsante **Verifica parametri** si limitava alla validazione. Dal task 5.2 il pulsante **Confronta** carica e visualizza lo storico, mantenendo la query inviata separata dal draft. Gli input invalidi non avviano HTTP meteo: il test host lo verifica anche con i casi d'uso shared reali e MockEngine. Datetime 0.7.1, già nella baseline, è dichiarato anche nel compile classpath Android per visualizzare le date validate; nessuna versione aggiornata, lock generati in implementazione e poi frozen.
+
+Il gate esegue **10 AndroidQueryFlowTest host**, **4 test del runner** e **4 flussi UI per ciascuna API 26/36**: omonimi/selezione/parametri validi, messaggi blank/vuoto/rete, invalidi e fusi, risposta obsoleta. La UI della suite query è Compose reale montata in MainActivity, alimentata da un grafo Koin fake isolato e controllata tramite azioni accessibility di piattaforma, non sole chiamate agli Intent. Sono verificati inserimento testo, click, messaggi visibili e stato risultante. Nessun hook di test in production né override del Koin globale.
 
 La strumentazione riusa il runner bootstrap registrato, selezionando `-e suite query`; il protocollo bootstrap senza argomenti resta invariato. Il runner controlla anche registrazione del componente, classi/casi/conteggi, entrambe le API, report freschi e APK non vuoti. Output/cache/report nuovi esterni, nessuna API live o certificazione assistiva umana. CI manuale `android-query.yml` su host già predisposto; non ancora eseguita in GitHub da questa sessione.
+
+### Catalogo aperto di metriche giornaliere — dominio (task 14.1)
+
+```bash
+python3 -B tools/verify.py domain-metrics-android
+```
+
+`DailyMetricDescriptor` identifica una variabile tramite ID stabile, identificativo sorgente, unità opzionale e tipo; l'insieme degli ID è aperto, non un enum delle quattro metriche iniziali. `DailyMetricValue` preserva numeri finiti, testo, codici, date/ore locali e gli stati distinti `Missing`/`Uninterpretable`. `DailyMetrics` copia difensivamente le collezioni, rifiuta ID duplicati e offre uguaglianza per valore.
+
+`DailyWeather` conserva costruttore e campi min/media/max/WMO esistenti, con `additionalMetrics` opzionale. La proprietà `metrics` espone i quattro valori noti derivandoli dai campi canonici più le variabili aggiuntive, senza duplicare l'origine dei valori. Gli ID noti non possono essere ridefiniti negli extra; `copy` mantiene gli extra e aggiorna coerentemente le metriche note. Zero non equivale a dato mancante, WMO ignoto non equivale a WMO assente, nessuna media viene inferita.
+
+Prova Android-host/JVM con output nuovi esterni e lock frozen: **7 DailyMetricModelTest** e **13 WeatherSemanticsTest**, più test del runner contro report mancanti, vecchi, incompleti o saltati. Nessuna dipendenza aggiunta o verifica UI/JS/Native. 14.1 non implementa parser, propagazione negli snapshot o tab: il recupero dei dati è coperto separatamente da 14.2 sotto, mentre i tab restano nei task UI successivi.
+
+### Metriche aggiuntive dall'API agli snapshot (task 14.2)
+
+```bash
+python3 -B tools/verify.py data-metrics-android
+```
+
+Il parser preserva le serie aggiuntive in `daily` e le unità in `daily_units`, escludendo asse `time` e metadati scalari. La richiesta ERA5 resta invariata: questo non richiede tutte le variabili disponibili nel provider. Array aggiuntivi malformati e numeri non finiti producono `MALFORMED_RESPONSE`; valori non interpretabili conservano invece uno stato esplicito, senza misure inventate. La precedente fixture che ignorava un array giornaliero sconosciuto vuoto ora verifica una serie aggiuntiva valida e il rifiuto della lunghezza errata: il nuovo catalogo non può scartare silenziosamente questi array.
+
+Gli snapshot conservano descrittori e valori fino a `snapshot.day`, anche per metriche comparse tardi, presenti solo in alcuni anni, con soli null o senza giorni ricevuti. Quando non ci sono valori utili, il tipo resta `UNSPECIFIED` anziché essere inventato; metadati mancanti possono essere precisati da un'altra finestra. Unità/tipi noti incompatibili producono un errore della finestra in conflitto, senza sostituire i dati già validi. Retry e copie difensive preservano catalogo e snapshot precedenti; disponibilità e incompletezza considerano anche le metriche aggiuntive.
+
+Verifica Android-host/JVM: **5 DailyMetricArchiveTest + 5 DailyMetricSnapshotTest**, inclusa la catena MockEngine → repository → snapshot/day, e regressione **15 ArchiveContractTest + 15 ComparisonExecutionTest**. Provati anche `domain-metrics-android` e `architecture-android`; output esterni, lock frozen, nessuna nuova dipendenza, API live o certificazione UI/JS/Native. Home, calendario e tab richiedono i task 14.3–14.5 e 5.2.
+
+### Calendario nativo — task 14.3
+
+```bash
+python3 -B tools/verify.py android-date-range
+```
+
+Il `DateRangePicker` usa esplicitamente gli anni **1–9999**, anziché il range Material predefinito 1900–2100. L'adapter rifiuta anni fuori dal calendario di dominio; chiusura/conferma restituiscono il focus al controllo di apertura senza catturarlo al primo rendering. I componenti e la selezione provvisoria usano stato salvabile durante la ricreazione dell'Activity.
+
+La suite dedicata comprende **6 test host**, **3 test del runner** e **4 casi strumentati per API**: conferma/annullamento/Back/riapertura, singolo giorno bisestile e cambio anno, draft vuoto/rotazione/testo ingrandito, selezione negli anni 0001/2101/9999. Le azioni sul calendario non devono chiamare ricerca o meteo. Le fixture sono isolate e la rotazione usa una vera ricreazione dell'Activity, senza hook nel codice production. I giorni sono individuati tramite data completa localizzata; il driver attende aggiornamenti accessibili e usa un gesto di scroll quando il toolkit non espone un nodo scrollabile.
+
+**Verifica completa:** `android-date-range` passato con 6 test host, 3 test del runner e tutti i quattro casi UI su ciascuna API 26/36 nella stessa invocazione. Verificato il ritorno effettivo del focus (`isFocused`), non solo la focalizzabilità del controllo: il pulsante permette esplicitamente il focus anche in modalità touch. Il driver gestisce la temporanea assenza della root accessibility durante chiusura del dialogo e ricreazione, senza scorrere una finestra inesistente. Nessun timeout globale aumentato e nessuna attestazione umana TalkBack (prevista da 13.2).
+
+### Ricerca direttamente in home e informazioni secondarie (task 14.4)
+
+```bash
+python3 -B tools/verify.py android-home
+```
+
+`MainActivity` apre `ClimateScreen` come destinazione iniziale. Il flag locale `infoVisible` è salvabile durante la ricreazione; Back è intercettato solo nella pagina informativa e dalla home mantiene il comportamento di sistema. `ClimateViewModel` appartiene all'Activity: aprire/chiudere le informazioni non ricrea lo stato, non cancella la query inviata e non rilancia le richieste. Nessuna nuova libreria di navigazione o persistenza.
+
+La suite verifica la vera `MainActivity`, senza sostituire il suo contenuto o iniettarvi UiState. Solo per questa suite il runner inizializza il grafo Koin con MockEngine al posto del bootstrap production, prima dell'avvio delle Activity e senza sovrascrivere binding già attivi; le altre suite continuano a usare il loro bootstrap originario. Le prove controllano zero HTTP all'avvio, validazione, selezione località, calendario nativo, invio, draft distinto dai risultati, andata/ritorno dalle informazioni, Back e rotazione con ViewModel/stato e contatori preservati.
+
+Passano **3 test host HomeMviTest**, **4 test del runner** e **3 casi UI per ciascuna API 26/36**. Lo smoke precedente ora verifica la home, apre esplicitamente le informazioni e controlla la stessa sentinella, senza eliminarne l'asserzione. Workflow manuale `android-home.yml` per host predisposto; non eseguito su GitHub in questa sessione. Lo stato del catalogo/metrica è coperto separatamente da 14.5 sotto; rendering dei tab e relativi assert UI restano nel successivo 5.2.
+
+### Catalogo dinamico e selezione della metrica nello stato MVI (task 14.5)
+
+```bash
+python3 -B tools/verify.py android-metric-state
+```
+
+`ClimateUiState` conserva `metricCatalog` e `selectedMetricId`; `ClimateIntent.SelectMetric(id)` aggiorna soltanto lo stato tramite un messaggio del reducer. Nessun enum chiuso di quattro metriche: il catalogo unisce gli ID ricevuti da tutta la query e conserva quelli scoperti anche su aggiornamenti parziali, indipendentemente da giorno o pagina visibile. Le metriche richieste ma assenti rimangono nel catalogo. Ordine: media, massima, minima, meteo, poi variabili aggiuntive per ID; descrittori duplicati sono riconciliati senza inventare metadati.
+
+La temperatura media è il default iniziale e dopo una nuova query valida; un invio invalido conserva catalogo, selezione e risultati precedenti. Cambio giorno/pagina, snapshot progressivi e retry preservano la metrica. Il cambio metrica non ricostruisce il piano, non modifica query/posizione/pagina e non chiama repository o HTTP. Gli ID non presenti sono ignorati, le nuove query azzerano il catalogo precedente e le risposte obsolete non possono contaminarlo.
+
+La suite esegue **8 AndroidMetricStateTest**, **11 AndroidComparisonFlowTest** e **10 AndroidQueryFlowTest**, più **3 test del runner**, in build standalone Android con output esterni, lock frozen e report freschi. Nessun emulatore richiesto e nessuna attestazione UI/JS/Native. I test verificano anche metriche di un altro anno con soli null, scoperta tardiva, metadati raffinati, input list copiati e contatori fake invariati al cambio metrica. Il renderer dei tab è descritto nel task 5.2 sotto.
+
+### Confronto in home con tab dinamici e lista annuale (task 5.2)
+
+```bash
+python3 -B tools/verify.py android-comparison
+```
+
+Sopra la lista annuale si trovano selettore del giorno e tab Material scorrevoli. Ordine: temperatura media (default), massima, minima, meteo, poi tutte le metriche aggiuntive ricevute. Ogni riga mostra anno/riferimento e data a sinistra, il solo dato selezionato con unità o motivo di indisponibilità a fianco. I tab aggiornano la lista localmente senza HTTP; pagina, giorno, selezione e query inviata restano coerenti. I dati sono giornalieri, non aggregati sul periodo.
+
+Il renderer gestisce numeri, testo, codici e date/ore locali; per variabili non note usa l'identificativo sorgente. Unità assente, dato non interpretabile, misura mancante, giorno non applicabile, fuori copertura, pubblicazione pendente ed errore restano espliciti. WMO ignoto è distinto da WMO assente. Provenienza, coordinate e griglia, attribuzioni con link e informativa sono disponibili indipendentemente dal tab, senza sovraccaricare le righe con tutte le misure.
+
+La suite esegue **11 test host**, **3 test del runner**, **5 flussi UI su API 26 e 36**. I flussi avviano la vera MainActivity, senza sostituire setContent, e usano il grafo MockEngine di test inizializzato dal runner. Una risposta estesa include `daily_extra` e `daily_null`: sono provati più di quattro tab, valori solo in alcuni anni, soli null, arrivo dopo caricamento, assenza delle metriche non selezionate nelle righe, contatori HTTP invariati, stato selected accessibile, scala font effettiva 1.6, retry, race e rotazione in-flight, ritorno dalle informazioni e attribuzioni. Il driver aggiorna il nodo accessibility prima di leggere lo stato selected, anche su API 26. Il font scale viene ripristinato dopo la prova.
+
+Workflow manuale `android-comparison.yml` per host predisposto con JDK 17/SDK e API 26/36; non eseguito su GitHub in questa sessione. Le prove automatiche non sostituiscono il verbale umano TalkBack di 13.2 né l'accettazione esaustiva delle 21 serie × 30 date di 13.1.
+
+### Icone launcher Android
+
+Le risorse Android fornite nel pacchetto IconKitchen sono in `androidApp/src/main/res/mipmap-*`: icone raster nelle cinque densità mdpi–xxxhdpi, layer foreground/background e monocromatico. Il manifest usa `@mipmap/ic_launcher` sia per `icon` sia per `roundIcon`. Android API 26+ seleziona l'adaptive icon con due layer; API 33+ include anche il layer monocromatico per le icone a tema dei launcher compatibili. Il simbolo non è ridisegnato e i file iOS/web del pacchetto non sono integrati nella release Android.
+
+Test mirati: `PYTHONPATH=tools python3 -B -m unittest discover -s tools/tests -p test_android_launcher_icons.py -v` verifica riferimenti manifest, densità/dimensioni PNG e separazione delle versioni adaptive. Verificata anche la build `assembleDebug` standalone e il riferimento all'icona nell'APK con aapt2; nessuna verifica visiva del launcher eseguita.
 
 ## Build indipendenti (Gradle Composite Build)
 

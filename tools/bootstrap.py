@@ -37,7 +37,7 @@ def single_apk(directory: Path) -> Path:
 
 
 def instrumented_android(test_pattern='test_bootstrap.py', shared_class='BootstrapTest',
-                         host_class='android.bootstrap.AndroidBootstrapTest', runner=RUNNER, cases=CASES, prefix='bootstrap', instrumentation_args=()) -> None:
+                         host_class='android.bootstrap.AndroidBootstrapTest', runner=RUNNER, cases=CASES, prefix='bootstrap', instrumentation_args=(), instrumentation_timeout=None) -> None:
     tests = unittest.TestLoader().discover(str(ROOT / 'tools/tests'), pattern=test_pattern)
     if tests.countTestCases() == 0:
         raise VerificationError('Missing bootstrap runner tests')
@@ -87,7 +87,7 @@ def instrumented_android(test_pattern='test_bootstrap.py', shared_class='Bootstr
                 registered = device(serial, 'shell', 'pm', 'list', 'instrumentation')
                 if runner not in registered:
                     raise VerificationError(f'Instrumentation component not registered: {runner}')
-                text = device(serial, 'shell', 'am', 'instrument', '-w', '-r', *instrumentation_args, runner, timeout=600 if prefix == 'comparison' else 300 if prefix == 'query' else 120)
+                text = device(serial, 'shell', 'am', 'instrument', '-w', '-r', *instrumentation_args, runner, timeout=instrumentation_timeout or (600 if prefix == 'comparison' else 300 if prefix == 'query' else 120))
                 (output / f'instrumentation-api-{api}.txt').write_text(text)
                 check_instrumentation(text, cases, prefix)
                 print(f'Android API {api}: {len(cases)} {prefix} instrumentation cases passed', flush=True)

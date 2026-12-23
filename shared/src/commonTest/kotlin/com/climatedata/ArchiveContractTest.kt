@@ -126,7 +126,9 @@ class ArchiveContractTest {
 
     @Test fun unknownFieldsAreIgnoredButRequiredMetadataIsNotInvented() = runTest {
         assertIs<WeatherLoadResult.Success>(load(change(null, "new_field", JsonPrimitive("ignored"))))
-        assertIs<WeatherLoadResult.Success>(load(change("daily", "extra", JsonArray(emptyList()))))
+        val extension = assertIs<WeatherLoadResult.Success>(load(change("daily", "extra", Json.parseToJsonElement("[4,5]"))))
+        assertEquals(DailyMetricValue.Number(4.0), extension.days.first().metrics["extra"]?.value)
+        malformed(change("daily", "extra", JsonArray(emptyList())))
         for (key in listOf("latitude", "longitude", "timezone", "daily_units", "daily")) malformed(change(null, key, null))
         malformed(change("daily", "time", null))
     }

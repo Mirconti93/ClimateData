@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,7 +22,7 @@ EXPECTED = {
 }
 
 
-def assert_sentinel(output: str) -> None:
+def hierarchy_nodes(output: str):
     if len(output) > 10_000_000 or "\x00" in output:
         raise VerificationError("Unsafe or oversized UI hierarchy")
     start = output.find("<?xml")
@@ -31,8 +32,22 @@ def assert_sentinel(output: str) -> None:
     xml = output[start:end + len("</hierarchy>")]
     if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
         raise VerificationError("Unsafe UI hierarchy")
-    nodes = ET.fromstring(xml).iter("node")
-    texts = {node.get("text") for node in nodes if node.get("package") == PACKAGE}
+    return list(ET.fromstring(xml).iter("node"))
+
+
+def information_button_center(output: str) -> tuple[int, int]:
+    for node in hierarchy_nodes(output):
+        if node.get("package") == PACKAGE and node.get("resource-id", "").split("/")[-1] == "home_information" and node.get("clickable") == "true":
+            match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if match:
+                left, top, right, bottom = map(int, match.groups())
+                if right > left and bottom > top:
+                    return ((left + right) // 2, (top + bottom) // 2)
+    raise VerificationError("Initial search home has no usable information action")
+
+
+def assert_sentinel(output: str) -> None:
+    texts = {node.get("text") for node in hierarchy_nodes(output) if node.get("package") == PACKAGE}
     if not EXPECTED.issubset(texts):
         raise VerificationError(f"Shared sentinel not rendered by {PACKAGE}: {texts}")
 
@@ -91,13 +106,24 @@ def smoke(serials: list[str], *, verification_targets: str = "android-web") -> N
                 while True:
                     hierarchy = device(serial, "exec-out", "uiautomator", "dump", "/dev/tty")
                     try:
+                        x, y = information_button_center(hierarchy)
+                        device(serial, "shell", "input", "tap", str(x), str(y))
+                        break
+                    except (VerificationError, ET.ParseError):
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(1)
+                deadline = time.monotonic() + 30
+                while True:
+                    hierarchy = device(serial, "exec-out", "uiautomator", "dump", "/dev/tty")
+                    try:
                         assert_sentinel(hierarchy)
                         break
                     except (VerificationError, ET.ParseError):
                         if time.monotonic() >= deadline:
                             raise
                         time.sleep(1)
-                print(f"PASS Android UI API {api} ({serial}): launched app and rendered shared sentinel", flush=True)
+                print(f"PASS Android UI API {api} ({serial}): launched search home, opened information and rendered shared sentinel", flush=True)
             finally:
                 device(serial, "shell", "am", "force-stop", PACKAGE)
     if verification_targets == "android-web":

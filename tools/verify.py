@@ -107,8 +107,28 @@ def toolchain_android_web() -> None:
     android_web()
 
 
+def android_compact_results() -> None:
+    from android_compact_results import android_compact_results as execute
+    execute()
+
+
 def android_comparison() -> None:
     from android_comparison import android_comparison as execute
+    execute()
+
+
+def android_metric_state() -> None:
+    from android_metric_state import android_metric_state as execute
+    execute()
+
+
+def android_home() -> None:
+    from android_home import android_home as execute
+    execute()
+
+
+def android_date_range() -> None:
+    from android_date_range import android_date_range as execute
     execute()
 
 
@@ -152,6 +172,16 @@ def domain_calendar_android() -> None:
     calendar_android()
 
 
+def data_metrics_android() -> None:
+    from domain import data_metrics_android as execute
+    execute()
+
+
+def domain_metrics_android() -> None:
+    from domain import metrics_android
+    metrics_android()
+
+
 def domain_weather_android() -> None:
     from domain import weather_android
     weather_android()
@@ -189,7 +219,11 @@ SUITES = {
     "integration-smoke-android": integration_smoke_android,
     "toolchain-android-web": toolchain_android_web,
     "android-comparison": android_comparison,
+    "android-compact-results": android_compact_results,
     "android-query": android_query,
+    "android-date-range": android_date_range,
+    "android-home": android_home,
+    "android-metric-state": android_metric_state,
     "bootstrap-android": bootstrap_android,
     "comparison-execution-android": comparison_execution_android,
     "data-policy-android": data_policy_android,
@@ -198,6 +232,8 @@ SUITES = {
     "domain-validation-android": domain_validation_android,
     "domain-calendar-android": domain_calendar_android,
     "domain-weather-android": domain_weather_android,
+    "domain-metrics-android": domain_metrics_android,
+    "data-metrics-android": data_metrics_android,
     "domain-validation-android-web": domain_validation_android_web,
     "domain-calendar-android-web": domain_calendar_android_web,
     "domain-weather-android-web": domain_weather_android_web,

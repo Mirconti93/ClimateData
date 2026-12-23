@@ -54,7 +54,7 @@ fun ClimateScreen(state: ClimateUiState, onIntent: (ClimateIntent) -> Unit, onBa
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).semantics { testTagsAsResourceId = true }
                 .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ricerca e parametri", style = MaterialTheme.typography.headlineSmall)
-                if (onBack != null) TextButton(onClick = onBack) { Text("Informazioni tecniche") }
+                if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.testTag("home_information")) { Text("Informazioni tecniche") }
                 QueryInput("query_search", "Località da cercare", state.draft.searchName, null) { onIntent(ClimateIntent.EditSearch(it)) }
                 Button(onClick = { onIntent(ClimateIntent.Search) }, modifier = Modifier.testTag("query_search_submit")) { Text("Cerca località") }
                 val message = when (state.searchStatus) {
@@ -71,8 +71,7 @@ fun ClimateScreen(state: ClimateUiState, onIntent: (ClimateIntent) -> Unit, onBa
                 }
                 Text(state.draft.location?.let { "Selezionata: ${locationLabel(it)}" } ?: "Nessuna località selezionata", Modifier.testTag("query_selected"))
                 state.errors[QueryField.LOCATION]?.let { Text(queryErrorText(it), Modifier.testTag("query_location_error"), color = MaterialTheme.colorScheme.error) }
-                QueryInput("query_start", "Data iniziale (AAAA-MM-GG)", state.draft.startDate, state.errors[QueryField.START_DATE]?.let(::queryErrorText)) { onIntent(ClimateIntent.EditStart(it)) }
-                QueryInput("query_end", "Data finale (AAAA-MM-GG)", state.draft.endDate, state.errors[QueryField.END_DATE]?.let(::queryErrorText)) { onIntent(ClimateIntent.EditEnd(it)) }
+                QueryDateRangePicker(state, onIntent)
                 QueryInput("query_years", "Anni precedenti (escluso riferimento)", state.draft.precedingYears, state.errors[QueryField.PRECEDING_YEARS]?.let(::queryErrorText), KeyboardType.Number) { onIntent(ClimateIntent.EditYears(it)) }
                 Button(onClick = { onIntent(ClimateIntent.Submit) }, modifier = Modifier.testTag("query_submit")) { Text("Confronta") }
                 state.submittedQuery?.let { query ->

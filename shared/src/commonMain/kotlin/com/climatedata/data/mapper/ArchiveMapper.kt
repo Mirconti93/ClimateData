@@ -23,12 +23,14 @@ internal fun ArchiveResponseDto.toWeather(location: Location, window: WeatherWin
         LocalDate.parse(text).also { require(it.year in 1..9999 && it >= window.startDate && it <= window.endDate) }
     }
     require(dates.distinct().size == dates.size)
+    val columns = additionalColumns()
     val days = dates.mapIndexed { index, date ->
         DailyWeather(date, daily.temperature_2m_min?.get(index), daily.temperature_2m_mean?.get(index),
-            daily.temperature_2m_max?.get(index), daily.weather_code?.get(index))
+            daily.temperature_2m_max?.get(index), daily.weather_code?.get(index),
+            DailyMetrics(columns.map { DailyMetric(it.descriptor, it.values[index]) }))
     }
     return WeatherLoadResult.Success(days, DataProvenance(
         WeatherSource.OPEN_METEO, WeatherDataset.ERA5, DatasetNature.REANALYSIS,
         GeoCoordinates(location.latitude, location.longitude), GeoCoordinates(latitude, longitude), timezone, retrievedAt,
-    ))
+    ), metricDescriptors = columns.map { it.descriptor })
 }

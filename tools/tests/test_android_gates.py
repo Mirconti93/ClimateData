@@ -92,6 +92,8 @@ class AndroidGatesTests(unittest.TestCase):
         for profile in ('android', 'android-web'):
             for missing_apk in (False, True):
                 builds = []
+                information_open = set()
+                sentinel_seen = set()
                 def execute(command, **kwargs):
                     if command[0] == str(ROOT / 'gradlew'):
                         builds.append(command)
@@ -111,8 +113,17 @@ class AndroidGatesTests(unittest.TestCase):
                         text = 'Success'
                     elif 'start' in command:
                         text = 'Status: ok'
+                    elif 'tap' in command:
+                        self.assertEqual(['60', '40'], command[-2:])
+                        information_open.add(command[2])
+                        text = ''
                     elif 'uiautomator' in command:
-                        text = hierarchy()
+                        if command[2] in information_open:
+                            text = hierarchy()
+                            sentinel_seen.add(command[2])
+                        else:
+                            text = ('<?xml version="1.0"?><hierarchy><node package="com.climatedata.android" '
+                                    'resource-id="home_information" clickable="true" bounds="[10,20][110,60]"/></hierarchy>')
                     else:
                         text = ''
                     return subprocess.CompletedProcess(command, 0, stdout=text)
@@ -122,6 +133,8 @@ class AndroidGatesTests(unittest.TestCase):
                             smoke(['api26', 'api36'], verification_targets=profile)
                     else:
                         smoke(['api26', 'api36'], verification_targets=profile)
+                        self.assertEqual({'api26', 'api36'}, information_open)
+                        self.assertEqual(information_open, sentinel_seen)
                     self.assertEqual(1, len(builds))
 
     def test_missing_runner_tests_fail(self):

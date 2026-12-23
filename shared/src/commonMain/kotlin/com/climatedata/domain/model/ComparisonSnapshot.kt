@@ -15,18 +15,37 @@ data class ComparisonSnapshot internal constructor(
     val windows: List<ComparisonWindow>,
     val isLoading: Boolean,
 ) {
+    /** Catalog spans every window, even empty/all-null series, not just the visible day. */
+    val metricDescriptors: List<DailyMetricDescriptor> get() = buildMap<String, DailyMetricDescriptor> {
+        for (window in windows) {
+            val result = window.result as? WeatherLoadResult.Success ?: continue
+            for (descriptor in result.metricDescriptors + result.days.flatMap { it.metrics.entries.map { metric -> metric.descriptor } }) {
+                put(descriptor.id, get(descriptor.id)?.reconcile(descriptor) ?: descriptor)
+            }
+        }
+    }.values.sortedBy { it.id }
+
     val totalWindows: Int get() = windows.size
     val completedWindows: Int get() = windows.count { it.result != null }
     val failedWindows: Int get() = windows.count { it.result is WeatherLoadResult.Failure }
     val hasAvailableData: Boolean get() = windows.any { (it.result as? WeatherLoadResult.Success)?.days?.any { day ->
-        day.minimumCelsius != null || day.meanCelsius != null || day.maximumCelsius != null || day.weatherCode != null
+        day.metrics.entries.any { it.value != DailyMetricValue.Missing && it.value != DailyMetricValue.Uninterpretable }
     } == true }
-    val hasIncompleteData: Boolean get() = windows.any { entry ->
-        when (val result = entry.result) {
-            is WeatherLoadResult.Success -> result.unavailable.isNotEmpty() ||
-                result.days.size.toLong() != entry.request.window.endDate.toEpochDays() - entry.request.window.startDate.toEpochDays() + 1 ||
-                result.days.any { it.minimumCelsius == null || it.meanCelsius == null || it.maximumCelsius == null || it.weatherCode == null }
-            else -> true
+    val hasIncompleteData: Boolean get() {
+        val catalog = metricDescriptors
+        return windows.any { entry ->
+            when (val result = entry.result) {
+                is WeatherLoadResult.Success -> result.unavailable.isNotEmpty() ||
+                    result.days.size.toLong() != entry.request.window.endDate.toEpochDays() - entry.request.window.startDate.toEpochDays() + 1 ||
+                    result.days.any { day ->
+                        val metrics = day.metrics
+                        catalog.any { descriptor ->
+                            val value = metrics[descriptor.id]?.value
+                            value == null || value == DailyMetricValue.Missing || value == DailyMetricValue.Uninterpretable
+                        }
+                    }
+                else -> true
+            }
         }
     }
     val isPartial: Boolean get() = hasAvailableData && hasIncompleteData
@@ -46,7 +65,7 @@ data class ComparisonSnapshot internal constructor(
         val weather = success?.days?.firstOrNull { it.date == date }
         if (unavailable != null) return ComparisonDay(date, weather, unavailable.status, provenance = success?.provenance)
         if (result is WeatherLoadResult.Failure) return ComparisonDay(date, null, CellStatus.FAILED, result.error)
-        val status = if (weather == null || (weather.minimumCelsius == null && weather.meanCelsius == null && weather.maximumCelsius == null && weather.weatherCode == null)) CellStatus.MISSING else CellStatus.AVAILABLE
+        val status = if (weather == null || weather.metrics.entries.none { it.value != DailyMetricValue.Missing && it.value != DailyMetricValue.Uninterpretable }) CellStatus.MISSING else CellStatus.AVAILABLE
         return ComparisonDay(date, weather, status, provenance = success?.provenance)
     }
 }

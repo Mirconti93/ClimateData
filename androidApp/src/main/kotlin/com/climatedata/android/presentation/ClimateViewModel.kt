@@ -56,9 +56,11 @@ class ClimateViewModel(private val searchLocations: SearchLocations, private val
                 }
             }
             is ClimateIntent.SelectLocation -> dispatch(ClimateMessage.LocationSelected(intent.location))
+            is ClimateIntent.SelectDateRange -> dispatch(ClimateMessage.DateRangeSelected(intent.start, intent.end))
             is ClimateIntent.EditStart -> dispatch(ClimateMessage.StartEdited(intent.text))
             is ClimateIntent.EditEnd -> dispatch(ClimateMessage.EndEdited(intent.text))
             is ClimateIntent.EditYears -> dispatch(ClimateMessage.YearsEdited(intent.text))
+            is ClimateIntent.SelectMetric -> dispatch(ClimateMessage.MetricSelected(intent.metricId))
             ClimateIntent.Submit -> {
                 val draft = state.value.draft
                 val result = validateQuery.execute(ComparisonQueryInput(draft.location, draft.startDate, draft.endDate, draft.precedingYears))

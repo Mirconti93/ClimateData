@@ -3,6 +3,7 @@ package com.climatedata.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,13 +22,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var queryVisible by rememberSaveable { mutableStateOf(false) }
-            if (queryVisible) {
-                val state by climate.state.collectAsStateWithLifecycle()
-                ClimateScreen(state, climate::onIntent, onBack = { queryVisible = false })
-            } else {
+            var infoVisible by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = infoVisible) { infoVisible = false }
+            if (infoVisible) {
                 val state by model.state.collectAsStateWithLifecycle()
-                HomeScreen(state, model::onIntent, onOpenQuery = { queryVisible = true })
+                HomeScreen(state, model::onIntent, onOpenQuery = { infoVisible = false })
+            } else {
+                val state by climate.state.collectAsStateWithLifecycle()
+                ClimateScreen(state, climate::onIntent, onBack = { infoVisible = true })
             }
         }
     }

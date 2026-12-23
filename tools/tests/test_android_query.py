@@ -18,6 +18,21 @@ class AndroidQueryRunnerTests(unittest.TestCase):
             android_query()
         execute.assert_called_once_with(test_pattern='test_android_query.py', shared_class=None, host_class='android.presentation.AndroidQueryFlowTest', runner=RUNNER, cases=CASES, prefix='query', instrumentation_args=('-e', 'suite', 'query'))
 
+    def test_platform_driver_keeps_polling_bounded_and_matches_full_calendar_dates(self):
+        base = ROOT / 'androidApp/src/androidTest/kotlin/com/climatedata/android/query'
+        driver = (base / 'PlatformUi.kt').read_text()
+        self.assertNotIn('waitForIdleSync()', driver)
+        self.assertIn('waitForIdle(50, 250)', driver)
+        self.assertIn('catch (_: TimeoutException)', driver)
+        polling = driver.split('fun await(condition: () -> Boolean)', 1)[1].split('fun text(', 1)[0]
+        self.assertIn('15_000', polling)
+        self.assertNotIn('settle()', polling)
+        calendar = (base / 'AndroidQueryFlowTest.kt').read_text()
+        self.assertIn('getBestDateTimePattern(locale, "yMMMMEEEEd")', calendar)
+        self.assertIn('endsWith(date)', calendar)
+        for expected in ('== "2025-08-10"', '== "2025-08-15"'):
+            self.assertIn(expected, calendar)
+
     def test_viewmodel_and_reducer_keep_business_and_di_outside_presentation(self):
         base = ROOT / 'androidApp/src/main/kotlin/com/climatedata/android/presentation'
         vm = (base / 'ClimateViewModel.kt').read_text()

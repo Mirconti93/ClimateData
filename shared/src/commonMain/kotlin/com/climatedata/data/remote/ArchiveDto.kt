@@ -18,7 +18,11 @@ internal fun decodeArchive(json: Json, body: String): ArchiveResponseDto {
             for (value in values.jsonArray) if (value != JsonNull) number(value)
         }
     }
-    return json.decodeFromJsonElement<ArchiveResponseDto>(root)
+    val known = setOf("time", "temperature_2m_min", "temperature_2m_mean", "temperature_2m_max", "weather_code")
+    return json.decodeFromJsonElement<ArchiveResponseDto>(root).copy(
+        extraDaily = daily.orEmpty().filterKeys { it !in known },
+        extraUnits = root["daily_units"]?.jsonObject.orEmpty().filterKeys { it !in known },
+    )
 }
 
 @Serializable
@@ -29,6 +33,8 @@ internal data class ArchiveResponseDto(
     val daily_units: ArchiveUnitsDto,
     val daily: ArchiveDailyDto,
     val error: Boolean = false,
+    @kotlinx.serialization.Transient val extraDaily: Map<String, JsonElement> = emptyMap(),
+    @kotlinx.serialization.Transient val extraUnits: Map<String, JsonElement> = emptyMap(),
 )
 
 @Serializable

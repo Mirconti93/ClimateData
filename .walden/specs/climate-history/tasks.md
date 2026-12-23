@@ -1,28 +1,30 @@
 ---
 walden_schema_version: v1alpha1
 status: approved
-approved_at: 2026-12-22T11:55:15Z
-last_modified: 2026-12-22T16:51:40Z
-approved_fingerprint: sha256:22f061e6c92bff0393b88988cc760943124842f365a89d8bb15f6f9258e84888
-source_design_approved_at: 2026-12-22T11:53:59Z
-source_design_fingerprint: sha256:2601af332cb5ffa496224c896151dbb39a0080579900db19b077332759cac24b
+approved_at: 2026-12-23T16:44:24Z
+last_modified: 2026-12-23T16:44:24Z
+approved_fingerprint: sha256:60f1b0e9e7f443ff5d3275bb72e38c328adf7e7ea4021b2637d71cafdaeb8f58
+source_design_approved_at: 2026-12-23T16:26:45Z
+source_design_fingerprint: sha256:fd038221b3d7cafc03fc7fc4f563735889404f05186901519236c9b53880f0a3
 ---
 
 # Implementation Plan
 
 ## Execution Contract
 
-Il piano applica il Design Android-first riapprovato il 22 dicembre 2026, allineato ai requisiti con R8.AC1 conservato nella sola roadmap web, fuori dal catalogo AC attivo. **Solo Android è nello scope attivo**; KMP e i sorgenti iOS/web sono preservati. La baseline resta Gradle 9.5.1, Kotlin 2.4.21, AGP 9.1.0, JDK/target JVM 17, minSdk 26 e compileSdk/targetSdk 36, Compose/MVI e Koin 4.1.1 nel solo androidApp. Nessun aggiornamento implicito, installazione automatica o modifica dei file locali non pertinenti.
+Il piano applica il Design riapprovato il 23 dicembre 2026: ricerca direttamente in home, calendario nativo unico per il range e storico con lista per anno e tab dinamici per tutte le variabili climatiche giornaliere ricevute, con temperatura media predefinita. Mantiene il perimetro Android-first, allineato ai requisiti con R8.AC1 conservato nella sola roadmap web, fuori dal catalogo AC attivo. **Solo Android è nello scope attivo**; KMP e i sorgenti iOS/web sono preservati. La baseline resta Gradle 9.5.1, Kotlin 2.4.21, AGP 9.1.0, JDK/target JVM 17, minSdk 26 e compileSdk/targetSdk 36, Compose/MVI e Koin 4.1.1 nel solo androidApp. Nessun aggiornamento implicito, installazione automatica o modifica dei file locali non pertinenti.
 
 Il piano separa tre categorie:
 
 - **Storia completata:** 0.1, 2.1–2.3, 10.1, 1.1–1.2 conservano testo, ID, checkbox e prove originarie. Le loro citazioni di gate Apple/Native e sezioni del vecchio Design sono riferimenti storici, non dipendenze operative del nuovo percorso. Non sono una certificazione attuale dopo la revisione delle specifiche.
-- **Percorso attivo:** nuovi gate 11.1–11.3 → data 3.1–3.3 → orchestrazione 4.1 → bootstrap Android 12.1 → UI 5.1–5.2 → accettazione/accessibilità 13.1–13.2. L'ordine è quello dichiarato, non quello numerico. Ogni gruppo mantiene sottotask contigui.
+- **Percorso attivo:** gate 11.1–11.3 → data 3.1–3.3 → orchestrazione 4.1 → bootstrap Android 12.1 → modulo query 5.1 (completamenti preservati) → nuovi task 14.1–14.5 → confronto 5.2 → revisione compatta 15.1 → accettazione/accessibilità 13.1–13.2. L'ordine è quello dichiarato, non quello numerico. Ogni gruppo mantiene sottotask contigui.
 - **Roadmap differita:** 1.3, 9.1, 4.2, 6.1–6.2, 7.1–7.2, 8.1–8.2 sono descritti in una tabella non eseguibile, senza checkbox pending e senza fingere completamento. Le porzioni Android di 4.2 e 8.1–8.2 sono sostituite da nuovi ID; le porzioni iOS/web richiederanno una nuova pianificazione approvata.
 
 <!-- assumed: mantenere integralmente i contratti dei task completati, nuovi ID per i gate Android e roadmap non eseguibile per i target congelati (source: design.md / Sequenza di consegna e storia delle evidenze) -->
 
 Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le regole Walden di riverifica; non cancellare o riscrivere evidenze stale. Le vecchie suite Android/web mantengono i propri prerequisiti quando vengono eseguite e non possono essere trasformate in PASS Android. Il nuovo percorso misura direttamente le capacità Android con i gate 11, non dichiara di riverificare JS/Native. Un eventuale blocco del CLI sulle evidenze storiche va riportato e risolto con gli strumenti supportati, mai aggirato modificando ledger, fingerprint, checkbox o implementazioni dei test. Non presumere che la revisione del piano sani le evidenze. Questa fase non esegue task né certifica release.
+
+I 22 task già completati, inclusi 14.1–14.5 e 5.2, mantengono integralmente testo, ID, checkbox e comandi di verifica. Il nuovo 15.1 applica il Design riapprovato il 23 dicembre 2026 alle righe compatte e alla paginazione da 20 con chevron; non riapre o modifica retroattivamente 5.2. Le prove precedenti restano storia verificabile, non attestazioni automatiche del contratto revisionato. Il codice attuale usa ancora le etichette precedenti e pagine da 5: nessuna implementazione delle nuove modifiche è eseguita da questa pianificazione.
 
 ### Contratto delle verifiche attive
 
@@ -34,6 +36,9 @@ Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le rego
 - Una riga `PASS <suite>` è emessa solo dopo tutti gli exit code e le asserzioni; compilare non prova il rendering. Nomi test/report attesi devono impedire il successo vacuo.
 - I test data/orchestrazione provano il comportamento comune; i relativi AC che richiedono messaggi visibili sono dimostrati end-to-end da 5.1/5.2/13.1. Un test di dominio non certifica la UI.
 - CI e README devono distinguere piattaforme attive, storicamente provate e differite. Nessun PASS di una matrice inter-target incompleta. Nessun waiver di release implicito.
+- Nuove suite da implementare nei task 14: `domain-metrics-android`, `data-metrics-android`, `android-date-range`, `android-home`, `android-metric-state`. Sono estensioni del runner esistente con gli stessi controlli su report, casi attesi e successo non vacuo; i nomi non implicano che siano già disponibili. Le fixture aggiuntive non ampliano le variabili richieste all'API live: il catalogo è aperto sui dati ricevuti, non una richiesta automatica di tutte le variabili offerte dal provider.
+
+La nuova suite `android-compact-results` è un deliverable di 15.1, non un comando già disponibile. Riusa runner/helper, profilo Android e protocollo strumentato esistenti, con controllo di classi/casi/conteggi e report freschi; nessun PASS su prove mancanti o sole skip. Le suite esistenti vengono adeguate alla nuova interazione senza eliminare casi o indebolire gli assert su valori, rete e lifecycle.
 
 ## Tasks
 
@@ -248,7 +253,69 @@ Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le rego
         covers: ["R2.AC1", "R2.AC2", "R2.AC3", "R2.AC4", "R7.AC8"]
         timeout: 30m
 
-- [ ] 5. Implementare e testare la presentation Android
+- [x] 14. Allineare dati e presentation al Design del 23 dicembre 2026
+  - [x] 14.1 Estendere i modelli domain per un catalogo aperto di metriche giornaliere
+    - Dopo i completamenti 12.1/5.1 e il preflight Walden, introdurre DailyMetricDescriptor, DailyMetricValue e ID stabili nel solo shared/domain. Preservare valori numerici, testuali, codici e dati temporali secondo il descrittore, unità e stati mancanti/non interpretabili. Nessun enum chiuso di quattro metriche, JSON grezzo, stringa UI o dipendenza di presentation nel domain.
+    - Estendere DailyWeather senza duplicare l'origine delle metriche note: gli accessori compatibili di min/media/max/WMO devono concordare con il valore canonico. Conservare zero/null/ignoto, date e provenienza senza calcolare medie o aggregazioni del periodo.
+    - Aggiungere DailyMetricModelTest in commonTest eseguito su Android-host/JVM: variabile aggiuntiva, ID univoci, tipi/unità, stati per metrica, compatibilità dei campi noti e copie immutabili. Implementare domain-metrics-android con controllo della classe/casi eseguiti e regressione WeatherSemanticsTest; nessuna duplicazione JS/Native o nuova dipendenza commonTest implicita.
+    - Requirements: `R2.AC2`, `R2.AC4`, `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC4`, `R3.AC5`, `R3.AC6`, `NFR1`, `NFR2`
+    - Design: Data Models; Components And Interfaces / Presentation e composizione; Open-Meteo Integration / Archivio storico
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "domain-metrics-android"]
+        expect_output: "PASS domain-metrics-android"
+        covers: ["R2.AC2", "R2.AC4", "R3.AC1", "R3.AC2", "R3.AC3", "R3.AC4", "R3.AC5", "R3.AC6"]
+        timeout: 15m
+
+  - [x] 14.2 Preservare tutte le variabili giornaliere dal parser agli snapshot
+    - Dopo 14.1, estendere parser/mapper Data e proiezioni domain degli snapshot per conservare tutte le serie climatiche di daily con unità da daily_units, senza scarto tramite ignoreUnknownKeys. Escludere daily.time e metadati tecnici dal catalogo; non modificare l'URL per richiedere nuove variabili, modello ERA5 o politica delle finestre.
+    - Validare asse delle date, lunghezze, tipi/unità e coerenza dei descrittori dello stesso ID fra finestre. Distinguere variabile non interpretabile da errore strutturale malformedResponse; niente conversioni inventate o indebolimento dei controlli sulle metriche note. Le variabili aggiuntive devono sopravvivere a paginazione del giorno, deduplicazione, snapshot progressivi e retry, con i parziali già ricevuti invariati.
+    - Implementare data-metrics-android: DailyMetricArchiveTest con MockEngine e DailyMetricSnapshotTest con repository fake. Fixture con una quinta variabile non nota alla UI, testo/codice/tempo, soli null, variabile solo in alcuni anni o arrivata tardi, unità assente/incompatibile, tipo non interpretabile, array malformato e metadati da escludere. Assert sui valori fino a snapshot.day, non sul solo DTO. Riusare i test contrattuali archivio/orchestrazione come regressione mirata senza rete reale.
+    - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC4`, `R3.AC5`, `R3.AC6`, `R6.AC1`, `R6.AC5`, `R7.AC4`, `R7.AC5`, `R7.AC6`, `NFR2`, `NFR3`
+    - Design: Open-Meteo Integration / Archivio storico; Data Models; Components And Interfaces / Recupero del confronto; Testing Strategy
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "data-metrics-android"]
+        expect_output: "PASS data-metrics-android"
+        covers: ["R3.AC1", "R3.AC2", "R3.AC3", "R3.AC4", "R3.AC5", "R3.AC6", "R6.AC1", "R6.AC5", "R7.AC4", "R7.AC5", "R7.AC6"]
+        timeout: 20m
+
+  - [x] 14.3 Completare e provare il calendario nativo unico di intervallo Android
+    - Dopo 14.2 e con 5.1 preservato, ispezionare/riusare QueryDateRangePicker già presente. Completare Material 3 DateRangePicker a schermo intero: riapertura dal draft, conferma atomica tramite SelectDateRange, Annulla/Back senza modifiche e conferma disabilitata su selezione incompleta. Niente due picker indipendenti o campi liberi come modalità primaria.
+    - Verificare e correggere i limiti di anni del controllo per non restringere silenziosamente il calendario di dominio 1–9999. Riepilogo locale e adapter ISO da mezzanotte UTC, indipendente dal fuso dispositivo; validazione futura nel fuso della località resta shared. Nessuna richiesta meteo alla sola selezione delle date.
+    - Implementare android-date-range con QueryDateRangeTest host e AndroidDateRangeFlowTest strumentato su API 26/36: selezione reale dei giorni, singolo giorno, cambio mese/anno, bisestile, UTC/cambio ora, annullamento/Back, selezione incompleta, riapertura, rotazione e focus. Mantenere le prove di validazione dei casi impossibili via intent; non usarle al posto dell'interazione con il calendario. Test automatici di semantics/testo ingrandito; certificazione umana TalkBack resta 13.2.
+    - Requirements: `R4.AC1`, `R4.AC3`, `R4.AC4`, `R4.AC6`, `R4.AC7`, `R8.AC2`, `NFR2`, `NFR4`
+    - Design: Presentation And Accessibility / Calendario nativo per la selezione dell'intervallo; Components And Interfaces / Android — Koin e MVI; Testing Strategy
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "android-date-range"]
+        expect_output: "PASS android-date-range"
+        covers: ["R4.AC1", "R4.AC3", "R4.AC4", "R4.AC6", "R4.AC7", "R8.AC2"]
+        timeout: 30m
+
+  - [x] 14.4 Rendere la ricerca la home iniziale e le informazioni una destinazione secondaria
+    - Dopo 14.3, modificare il wiring di MainActivity per aprire direttamente ClimateScreen con ClimateViewModel, senza pagina introduttiva o pulsante obbligatorio per entrare nella ricerca. Mantenere località, calendario, N, invio e risultati nel contesto della home; nessuna richiesta automatica al solo avvio.
+    - Conservare HomeScreen/HomeViewModel come informazioni tecniche facoltative: ritorno con draft/query e snapshot invariati, rotazione senza rilancio; Back dalla home non conduce alla pagina introduttiva. Non introdurre nuovi framework di navigazione, duplicazione del form o persistenza oltre il lifecycle già previsto.
+    - Implementare android-home con AndroidHomeFlowTest su API 26/36, avviando la vera MainActivity e senza sostituire il suo content con il solo composable. Verificare destinazione iniziale, controlli raggiungibili, zero chiamate all'avvio, selezione/query, andata/ritorno dalle informazioni, Back e rotazione con stato e contatori preservati. Completare gli assert sui risultati e sulla metrica nel successivo 5.2.
+    - Adeguare il driver dei test di avvio/sentinella alla destinazione informativa secondaria, senza eliminare l'assert sulla sentinella o indebolire le prove storiche. Le checkbox dei vecchi task restano storia, non nuova attestazione; la prova della home diretta è aggiuntiva. Aggiornare README/CI Android.
+    - Requirements: `R2.AC1`, `R1.AC1`, `R1.AC3`, `R4.AC1`, `R6.AC3`, `R8.AC2`, `NFR1`, `NFR4`
+    - Design: Presentation And Accessibility / Home e navigazione del flusso principale; Components And Interfaces / Presentation e composizione; Testing Strategy
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "android-home"]
+        expect_output: "PASS android-home"
+        covers: ["R2.AC1", "R1.AC1", "R1.AC3", "R4.AC1", "R6.AC3", "R8.AC2"]
+        timeout: 30m
+
+  - [x] 14.5 Implementare catalogo e selezione dinamica della metrica nello stato MVI
+    - Dopo 14.4, introdurre selectedMetricId e SelectMetric su Android, non in shared. Derivare il catalogo dall'unione delle variabili di tutta la query, non dal primo anno/giorno o dalla pagina corrente. Conservare le metriche richieste ma assenti e quelle ricevute con soli null; nessun enum chiuso di quattro tab. Ordine: media, massima, minima, meteo, poi aggiuntive per ID; niente duplicati o rimozioni durante gli aggiornamenti della query.
+    - Default temperatura media all'inizio e dopo nuova query valida; invio invalido lascia la selezione precedente. Preservare metrica e pagina su cambio giorno, selezione, snapshot progressivi e retry; cambio tab non modifica query/posizione/pagina né chiama repository, HTTP o ricostruzione del piano. Le nuove query non ereditano il catalogo della precedente e le risposte obsolete non lo contaminano.
+    - Implementare android-metric-state con AndroidMetricStateTest host su reducer/ViewModel e contatori fake: default, invio valido/invalido, ID non nel catalogo, scoperta tardiva di una metrica, null, assenza per anno, ordine stabile, reset nuova query e assenza di chiamate al cambio tab. Il renderer e la verifica dei tab effettivi restano in 5.2.
+    - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC5`, `R6.AC1`, `R6.AC3`, `R7.AC4`, `R7.AC5`, `R7.AC6`, `R7.AC8`, `NFR2`, `NFR3`
+    - Design: Components And Interfaces / Presentation e composizione; Presentation And Accessibility / Storico per anno e tab della tipologia di dato; Testing Strategy
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "android-metric-state"]
+        expect_output: "PASS android-metric-state"
+        covers: ["R3.AC1", "R3.AC2", "R3.AC5", "R6.AC1", "R6.AC3", "R7.AC4", "R7.AC5", "R7.AC6", "R7.AC8"]
+        timeout: 15m
+
+- [x] 5. Implementare e testare la presentation Android
   - [x] 5.1 Implementare ricerca, selezione località e modulo query Compose
     - Dopo 12.1, ClimateViewModel MVI, ClimateIntent/ClimateUiState e reducer puro con constructor injection dai moduli Koin. Form completo, errori per campo, selezione esplicita, etichette contestuali, N e date comprensive di anno. Compose emette Intent e osserva StateFlow con collectAsStateWithLifecycle; niente accessi ai repository nella logica di presentation o regole calendario duplicate.
     - AndroidQueryFlowTest con fake: ricerca, omonimi, selezione, vuoto/rete, edit/Submit, input invalido con messaggio e zero HTTP. Reducer, grafo isolato e ViewModel testabile direttamente; suite android-query con UI Compose su API 26/36. Side effect in viewModelScope e messaggi interni ordinati, scarto risposte geografiche obsolete.
@@ -260,22 +327,44 @@ Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le rego
         covers: ["R1.AC1", "R1.AC2", "R1.AC3", "R1.AC4", "R1.AC5", "R1.AC6", "R4.AC1", "R4.AC2", "R4.AC3", "R4.AC4", "R4.AC5", "R4.AC6", "R4.AC7"]
         timeout: 30m
 
-  - [ ] 5.2 Implementare confronto Compose, stati degradati e semantica accessibile
-    - Dopo 5.1, estendere Intent/UiState/reducer per Submit/Retry, risultati e paginazione giorni/anni. Renderizzare tutte le date/serie, unità e condizioni testuali, riferimento/anni, indisponibilità/progressi, attribuzioni con link e informativa. Draft distinto dalla query inviata, errori/loading/parziale durevoli; Effect solo se necessari con consumo esplicito e senza replay.
-    - AndroidComparisonFlowTest: valori e query immutabile, parziale e motivi, retry, completamenti invertiti, requestId/cancel e rotazione senza rilancio o chiusura del grafo condiviso. Semantica TalkBack, annunci, testo ingrandito e distinzioni non basate sul solo colore; suite android-comparison su API 26/36 con fake e grafo isolato.
+  - [x] 5.2 Implementare confronto Compose, stati degradati e semantica accessibile
+    - Dopo 5.1 e 14.1–14.5, completare il codice WIP senza trattarlo come verificato. Nella home renderizzare lista N+1, anno a sinistra e una sola metrica a fianco: riferimento per primo, poi anni decrescenti, paginazione senza tagli. Mantenere sopra i tab il selettore della posizione giornaliera; etichette con data/anni effettivi anche per periodi cross-year/multi-anno, nessun aggregato del periodo.
+    - Renderizzare tab Material dinamici per tutte le variabili climatiche ricevute, inclusa almeno una quinta metrica non nota alla UI. Default media, formattatori noti °C/WMO e fallback testuale per ID/unità delle altre; stato esplicito per unità assente o dato non interpretabile. Escludere date/metadati dai tab. Cambiare tab aggiorna tutta la lista senza nuove richieste e senza perdita di selezione/pagina; tab scorrevoli quando necessario, lista senza scroll orizzontale obbligatorio.
+    - Conservare tutti i motivi di indisponibilità per metrica/anno, loading/progressi e risultati parziali. Media nulla non nasconde una massima valida; codice ignoto resta condizione sconosciuta. Draft distinto dalla query inviata; attribuzioni con link, rianalisi e informativa restano disponibili indipendentemente dal tab. Effect solo se necessari, senza replay.
+    - AndroidComparisonFlowTest: partire dalla home reale e provare dati da risposta MockEngine fino alla riga visibile, non soltanto stato UI iniettato. Controllare quinta metrica preservata end-to-end, scoperta tardiva, null/zero/ignoto, dati solo per alcuni anni, assenza delle metriche non selezionate nelle righe, ordine e default. Verificare contatori HTTP invariati al cambio tab, query immutabile, parziale e motivi, retry, completamenti invertiti, requestId/cancel, rotazione e ritorno dalle informazioni senza rilancio o perdita di metrica/pagina. Semantica TalkBack, annunci, testo ingrandito e distinzioni non basate sul solo colore; suite android-comparison su API 26/36 con fake e grafo isolato.
     - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC5`, `R3.AC6`, `R6.AC1`, `R6.AC2`, `R6.AC3`, `R6.AC4`, `R6.AC5`, `R7.AC1`, `R7.AC2`, `R7.AC3`, `R7.AC4`, `R7.AC5`, `R7.AC6`, `R7.AC7`, `R7.AC8`, `R8.AC2`, `R8.AC3`, `R8.AC4`, `NFR2`, `NFR3`, `NFR4`
-    - Design: Components And Interfaces / Android — Koin e MVI; Presentation And Accessibility; Error Handling; Security And Service Conditions
+    - Design: Components And Interfaces / Android — Koin e MVI; Presentation And Accessibility / Storico per anno e tab della tipologia di dato; Presentation And Accessibility / Home e navigazione del flusso principale; Error Handling; Security And Service Conditions
     - Verification:
       - command: ["python3", "-B", "tools/verify.py", "android-comparison"]
         expect_output: "PASS android-comparison"
         covers: ["R3.AC1", "R3.AC2", "R3.AC3", "R3.AC5", "R3.AC6", "R6.AC1", "R6.AC2", "R6.AC3", "R6.AC4", "R6.AC5", "R7.AC1", "R7.AC2", "R7.AC3", "R7.AC4", "R7.AC5", "R7.AC6", "R7.AC7", "R7.AC8", "R8.AC2", "R8.AC3", "R8.AC4"]
         timeout: 30m
 
+- [ ] 15. Applicare la revisione delle righe e della paginazione
+  - [ ] 15.1 Mostrare data e solo valore, heading della metrica e pagine da 20 con chevron
+    - Dopo 5.2 e il preflight Walden, aggiornare la presentation Android senza modificare query, provider, modello condiviso o set di variabili richieste. Ogni riga mostra la data completa locale effettiva senza «Storico + anno» o doppione anno/data, e solo il valore con unità o motivo di indisponibilità senza prefissi «Meteo:», «Temperatura media:» o «dato:». Per giorni non esistenti indicare chiaramente la posizione nominale non applicabile, senza inventare una data valida.
+    - Mantenere un indicatore testuale separato per la sola serie di riferimento. Dopo i tab e sopra la lista mostrare come heading il nome della metrica selezionata, aggiornato insieme ai valori. Conservare nelle semantics data, metrica, riferimento quando pertinente e valore/unità o motivo, anche se il nome della metrica non è più ripetuto visivamente nella riga. Mantenere default media e catalogo aperto per tutte le variabili ricevute.
+    - Impostare `SERIES_PAGE_SIZE = 20` in un'unica fonte usata da renderer e navigazione MVI. Sostituire «Anni prima»/«Anni dopo» con IconButton a chevron sinistro e destro ai lati del testo centrale `Serie a-b di n`; sinistro = pagina precedente, destro = successiva, offset a passi di 20. Il totale include tutte le N+1 serie, riferimento e indisponibili compresi. Con 21 serie mostrare 1-20 e poi 21-21; disabilitare le icone ai limiti senza nasconderle, non circolare, evitare intervalli invalidi nello stato vuoto.
+    - Esporre «Pagina precedente»/«Pagina successiva» e stato abilitato alle tecnologie assistive; target di almeno 48 dp, riepilogo centrato e leggibile con testo ingrandito. Conservare tag stabili, selezione della metrica, giorno, query e risultati su cambio pagina, retry, rotazione e ritorno dalle informazioni. Il cambio tab o pagina non deve avviare HTTP.
+    - Aggiungere AndroidCompactResultsTest host e AndroidCompactResultsFlowTest strumentato sulla vera MainActivity con MockEngine. Provare 0/1/19/20/21/39/40/41 elementi, limiti, ultime pagine ridotte e navigazione senza duplicati/salti; usare fixture di sola presentation per 0/1 quando non rappresentabili da una query valida con N positivo. Verificare date cross-year/bisestili, valori senza prefissi per metriche note e aggiuntive, heading aggiornato, indicatore del riferimento e semantics complete.
+    - Implementare `android-compact-results` riusando gli helper del runner: test host mirati e tutti i casi UI su API 26/36, nessuna API live. Controllare nomi e stati delle icone, loro posizione ai lati del riepilogo, assenza dei vecchi pulsanti testuali, font ingrandito realmente applicato, contatori HTTP invariati e conservazione dello stato. Adeguare le fixture di paginazione di confronto/stato affinché superino 20 elementi: non limitarsi a sostituire i valori attesi da 5 a 20 in scenari che non cambiano più pagina. Mantenere tutti i casi di regressione esistenti e aggiornare README/CI.
+    - Requirements: `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC4`, `R3.AC5`, `R6.AC1`, `R6.AC2`, `R6.AC3`, `R7.AC4`, `R8.AC2`, `R8.AC3`, `R8.AC4`, `NFR2`, `NFR3`, `NFR4`
+    - Design: Presentation And Accessibility / Storico per anno e tab della tipologia di dato; Options Considered / Righe compatte: data e valore contro etichette ripetute; Testing Strategy; Verification Plan
+    - Verification:
+      - command: ["python3", "-B", "tools/verify.py", "android-compact-results"]
+        expect_output: "PASS android-compact-results"
+        covers: ["R3.AC1", "R3.AC2", "R3.AC3", "R3.AC4", "R3.AC5", "R6.AC1", "R6.AC2", "R6.AC3", "R7.AC4", "R8.AC2", "R8.AC3", "R8.AC4"]
+        timeout: 30m
+      - command: ["python3", "-B", "tools/verify.py", "android-comparison"]
+        expect_output: "PASS android-comparison"
+        covers: ["R3.AC1", "R3.AC2", "R3.AC3", "R3.AC5", "R6.AC1", "R6.AC2", "R6.AC3", "R7.AC4", "R8.AC2", "R8.AC3", "R8.AC4"]
+        timeout: 30m
+
 - [ ] 13. Consolidare accettazione e accessibilità della sola release Android
   - [ ] 13.1 Implementare scenari di accettazione Android e regressione della release
-    - Dopo 5.2, fixture comuni e test AndroidAcceptanceTest end-to-end di ricerca → query → confronto su API 26/36. Legnano 1–30 agosto 2025/N=20: navigare e verificare esattamente tutte le 21 serie e le 30 date con valori attesi, non solo numero di invocazioni del caso d'uso.
+    - Dopo 14.1–14.5, 5.2 e 15.1, fixture comuni e test AndroidAcceptanceTest end-to-end dall'avvio reale in home → ricerca → calendario nativo → query → confronto su API 26/36. Legnano 1–30 agosto 2025/N=20: navigare e verificare tutte le 21 serie e le 30 date attraverso ogni tab generato, con una fixture aggiuntiva che produca più di quattro metriche. Assert su data completa, solo valore/unità o motivo, heading della metrica e riferimento separato. Per le 21 serie verificare pagine da 20 e 1 riga con chevron ai lati di `Serie 1-20 di 21`/`Serie 21-21 di 21`, stati disabilitati ai limiti e default media; cambio tab e pagina non incrementano HTTP. Nessuna verifica limitata al numero di invocazioni del caso d'uso.
     - Coprire selezione fra omonimi, input invalidi, cross-year, bisestili, anno stabile con Clock diverso, fuso dispositivo diverso, null/ignoto, pre-1940, coda non pubblicata, rete/429/parziale/retry e vecchia risposta tardiva. Assert su etichette, fonte/link/rianalisi e query inviata distinta dal draft.
-    - Implementare acceptance-android che riesegue la regressione Android di questa release (suite attive 11–12, 3–5 e scenari finali), senza invocare suite storiche JS/Apple. Riusare output/helper e controllare test realmente eseguiti; test piano lazy e deduplicazione sotto N/intervalli grandi, senza tetto arbitrario. Aggiornare CI/README al perimetro dimostrato.
+    - Implementare acceptance-android che riesegue la regressione Android di questa release (suite attive 11–12, 3–5, 14.1–14.5, 15.1 e scenari finali), senza invocare suite storiche JS/Apple. Riusare output/helper e controllare test realmente eseguiti; test piano lazy e deduplicazione sotto N/intervalli grandi, senza tetto arbitrario. Aggiornare CI/README al perimetro dimostrato.
     - Requirements: `R1.AC1`, `R1.AC2`, `R1.AC3`, `R1.AC4`, `R1.AC5`, `R1.AC6`, `R2.AC1`, `R3.AC1`, `R3.AC2`, `R3.AC3`, `R3.AC4`, `R3.AC5`, `R3.AC6`, `R4.AC1`, `R4.AC2`, `R4.AC3`, `R4.AC4`, `R4.AC5`, `R4.AC6`, `R4.AC7`, `R5.AC1`, `R5.AC2`, `R5.AC3`, `R5.AC4`, `R5.AC5`, `R6.AC1`, `R6.AC2`, `R6.AC3`, `R6.AC4`, `R6.AC5`, `R7.AC1`, `R7.AC2`, `R7.AC3`, `R7.AC4`, `R7.AC5`, `R7.AC6`, `R7.AC7`, `R7.AC8`, `NFR1`, `NFR2`, `NFR3`
     - Design: Testing Strategy; Verification Plan / Prove da implementare nei task; Failure Modes And Tradeoffs
     - Verification:
@@ -286,7 +375,7 @@ Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le rego
 
   - [ ] 13.2 Completare accessibilità Android con verbale umano TalkBack
     - Dopo 13.1, estendere test di semantics, focus, nomi/valori, annunci e testo non basato solo sul colore; correggere difetti su controlli e risultati. Test con testo ingrandito su API 26/36.
-    - Un operatore esegue con TalkBack il flusso completo su API 26 e 36: ricerca/selezione, date/N, validazione, loading/errori, paginazione giorni/anni, parziale e retry, attribuzioni. Registrare casi, dispositivo/OS, tecnologia assistiva, data ed esito in tests/manual/accessibility-android.json; non generare attestazioni umane dal runner.
+    - Un operatore esegue con TalkBack il flusso completo su API 26 e 36: home diretta, ricerca/selezione, calendario nativo con conferma/annullamento, N, validazione, loading/errori, tab dinamici compresa una metrica aggiuntiva, paginazione giorni/anni, parziale e retry, ritorno dalle informazioni e attribuzioni. Verificare heading della metrica, nomi/stato selezionato dei tab, lettura di data/metrica/unità o motivo anche senza prefissi visivi, indicatore del riferimento, nomi/stati dei chevron e riepilogo della pagina, focus preservato e target interattivi accessibili. Registrare casi, dispositivo/OS, tecnologia assistiva, data ed esito in tests/manual/accessibility-android.json; non generare attestazioni umane dal runner.
     - Implementare accessibility-android: rieseguire test automatici mirati e validare il verbale contro hash dei sorgenti Android/shared/build/fixture verificati, escluso il verbale stesso e senza dipendere da sorgenti/bridge congelati. Verbale assente/stale, casi non eseguiti o difetti aperti falliscono. Aggiornare matrice README senza dichiarare VoiceOver, browser o Safari verificati.
     - Requirements: `R8.AC2`, `R8.AC3`, `R8.AC4`, `R2.AC1`, `NFR1`, `NFR4`
     - Design: Presentation And Accessibility; Testing Strategy; Verification Plan; Architecture / Riattivazione futura di iOS e web
@@ -299,6 +388,8 @@ Prima dell'esecuzione ispezionare stato/evidenze tramite CLI e applicare le rego
 ## Roadmap differita — non eseguibile e fuori dal contratto della release Android
 
 Questi elementi **non sono task completati né foglie pending attive**. La riattivazione richiede revisione di scope, matrice e piano approvati; nessun nuovo sviluppo specifico è autorizzato ora. Gli ID originari restano riferimenti storici riservati, non assegnati ad altro lavoro.
+
+Alla riattivazione, i task UI iOS/web dovranno includere ricerca direttamente in home, lista per anno e catalogo aperto di tab con default media, usando tutte le variabili giornaliere preservate da shared. Per il range unico occorre verificare le API native delle piattaforme supportate; in particolare non assumere un controllo HTML nativo di intervallo e non sostituirlo silenziosamente con due date picker o una UI custom. Tale verifica e l'eventuale revisione restano lavoro futuro, non prerequisiti Android.
 
 | Riferimento originario | Sviluppo congelato | Prove future da recuperare | Prerequisiti alla riattivazione |
 | --- | --- | --- | --- |
@@ -315,9 +406,9 @@ Questi elementi **non sono task completati né foglie pending attive**. La riatt
 ## Review Notes
 
 - **Correzione del blocco precedente:** Requirements e Design riapprovati il 22 dicembre 2026 conservano il riferimento storico R8.AC1 nella sola roadmap web, fuori dal catalogo AC attivo. Il piano non gli assegna copertura Android sostitutiva e non introduce prove web fittizie o waiver impliciti. La validazione del piano verifica la copertura dei criteri attivi.
-- 19 task foglia attivi/storici: 7 già completati con contratti originali e 12 da eseguire nel perimetro Android. Il gruppo 1 è aggregato completato per le sole foglie 1.1/1.2 ora contenute: non dichiara completato 1.3 o l'integrazione dei tre target.
-- Nuovi ID 11.1–11.3, 12.1, 13.1–13.2; 3.1–3.3, 4.1 e 5.1–5.2 erano non completati e ora usano gate Android. Nessuna checkbox foglia completata è resettata o creata da questa pianificazione.
-- Percorso operativo: 11.1 → 11.2 → 11.3 → 3.1 → 3.2 → 3.3 → 4.1 → 12.1 → 5.1 → 5.2 → 13.1 → 13.2. I riferimenti storici non aggiungono dipendenze browser/Apple al percorso.
+- 25 task foglia attivi/storici: 22 completati nei file correnti e 3 pending (15.1, 13.1–13.2). I completamenti non sono riverificati da questa pianificazione. Il gruppo 1 completato riguarda soltanto 1.1/1.2, non Apple o l'integrazione dei tre target.
+- Nuovo ID di questa revisione: 15.1, non completato. Ogni blocco di task già completato conserva testo, ID, checkbox e comandi di prova; nessun completamento implicito o reset di 5.2. Le sole foglie esistenti revisionate sono quelle ancora pending: 13.1 e 13.2.
+- Sequenza residua: 15.1 → 13.1 → 13.2, dopo preflight sui completamenti preservati. Gruppi contigui e gerarchia di massimo due livelli; nessuna dipendenza browser/Apple aggiunta. Il piano non riutilizza l'approvazione precedente per il nuovo task: questa versione viene sottoposta a review separata.
 - Il riferimento storico R8.AC1 resta esclusivamente nella roadmap web e non è un criterio attivo della release Android; ID riservato alla futura riattivazione con specifiche approvate. Tutti i criteri attivi sono coperti dalle prove Android pianificate, anche se il CLI può includere la storia nelle proprie statistiche di copertura. La copertura dichiarata non equivale a prove già eseguite.
 - Preservare i file locali non tracciati, incluse le prove web già presenti, senza dedurne una verifica corrente. Nessun comando di build o test applicativo è eseguito per validare questo documento.
 - Il verbale TalkBack richiede un operatore; il task 13.2 resta pending finché completo. La presenza di evidenze storiche stale o di modifiche non committate non è sanata dal piano e può impedire la certificazione Walden, che dovrà essere richiesta separatamente senza waiver impliciti.
